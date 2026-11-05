@@ -45,14 +45,36 @@ enum Cleaner {
         return s
     }()
 
+    /// Folders directly under `/Volumes/<name>` that must never be deleted themselves.
+    static let volumeProtectedNames: Set<String> = [
+        ".Trashes", ".TemporaryItems", ".Spotlight-V100", ".fseventsd", ".DocumentRevisions-V100", "Backups.backupdb",
+        "System", "Library", "Users", "Applications", "private", "usr", "bin", "sbin",
+    ]
+    /// Folders under `/Volumes/<name>` whose contents are managed by macOS — nothing inside is deleted.
+    static let volumeLockedFolders = [".Spotlight-V100", ".fseventsd", ".DocumentRevisions-V100", "Backups.backupdb",
+                                      "System", "usr", "bin", "sbin"]
+
+    /// A Trash folder (`~/.Trash`, `/Volumes/X/.Trashes/<uid>`): emptying it must delete for real —
+    /// "move to Trash" would just put the files back where they are.
+    static func isTrashFolder(_ url: URL) -> Bool {
+        let u = url.standardizedFileURL
+        return u.lastPathComponent == ".Trash" || u.deletingLastPathComponent().lastPathComponent == ".Trashes"
+    }
+
     static func validate(_ url: URL) throws {
         let p = url.standardizedFileURL.path
-        guard p.hasPrefix("/"), p.count > 1, !protectedPaths.contains(p) else {
+        guard p.hasPrefix("/"), p.count > 1, !protectedPaths.contains(p), !Volumes.isMountPointPath(p) else {
             throw CleanError.protectedPath(p)
         }
         // Block everything inside the immutable system area.
         for bad in ["/System/", "/usr/", "/bin/", "/sbin/"] where p.hasPrefix(bad) {
             throw CleanError.protectedPath(p)
+        }
+        // On other volumes: their top-level folders, the macOS-managed metadata and any macOS install on them.
+        if let mount = Volumes.mountPoint(of: p) {
+            let rel = p.dropFirst(mount.count + 1)
+            if volumeProtectedNames.contains(String(rel)) { throw CleanError.protectedPath(p) }
+            for bad in volumeLockedFolders where rel.hasPrefix(bad + "/") { throw CleanError.protectedPath(p) }
         }
         // Block sensitive personal data
         for bad in [".ssh", ".gnupg", "Library/Keychains", "Library/Mail", "Library/Messages", "Library/Photos"] {
@@ -68,7 +90,8 @@ enum Cleaner {
                                     "\(h)/Library", "\(h)/Library/Application Support", "\(h)/Library/Containers",
                                     "\(h)/Library/Group Containers", "\(h)/Library/Preferences",
                                     "\(h)/Documents", "\(h)/Desktop", "\(h)/Downloads"]
-        guard p.hasPrefix("/"), !blocked.contains(p), !p.hasPrefix("/System/") else {
+        guard p.hasPrefix("/"), !blocked.contains(p), !p.hasPrefix("/System/"), p != "/Volumes",
+              !Volumes.isMountPointPath(p) else {
             throw CleanError.protectedPath(p)
         }
     }
@@ -82,9 +105,10 @@ enum Cleaner {
                 output = nil
             case .deleteContents(let url):
                 try validateContainer(url)
+                let childMode: DeleteMode = isTrashFolder(url) ? .permanent : mode
                 var errors: [String] = []
                 for child in url.children() {
-                    do { try await remove(child, mode: mode) } catch { errors.append(error.localizedDescription) }
+                    do { try await remove(child, mode: childMode) } catch { errors.append(error.localizedDescription) }
                 }
                 output = errors.isEmpty ? nil : L("\(errors.count) mục không xoá được (đang bị dùng hoặc thiếu quyền)")
             case .command(let cmd):

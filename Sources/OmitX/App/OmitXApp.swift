@@ -235,7 +235,7 @@ enum Snapshot {
             let items = Array(state.items(target == "dashboard" ? firstWithItems : target).prefix(14))
             let content = VStack(alignment: .leading, spacing: 14) {
                 if let v = state.volume {
-                    DiskBar(total: v.total, available: v.available, reclaimable: state.grandTotal)
+                    DiskBar(total: v.total, available: v.available, reclaimable: state.reclaimable(onVolume: nil))
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 14)], spacing: 14) {
                     ForEach(modules, id: \.id) { m in ModuleCard(module: m) {} }

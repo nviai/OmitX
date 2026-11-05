@@ -77,7 +77,14 @@ struct QuickLocation: Identifiable {
     var title: String? = nil
     var name: String { title ?? FileManager.default.displayName(atPath: url.path) }
 
-    static let all: [QuickLocation] = [
+    /// The fixed locations plus every mounted external drive.
+    static func all(with volumes: [MountedVolume]) -> [QuickLocation] {
+        fixed + volumes.map {
+            QuickLocation(url: $0.url, icon: $0.isRemovable ? "externaldrive" : "internaldrive", title: $0.name)
+        }
+    }
+
+    private static let fixed: [QuickLocation] = [
         QuickLocation(url: .home, icon: "house"),
         QuickLocation(url: .homePath("Library"), icon: "building.columns"),
         QuickLocation(url: .homePath("Library/Application Support"), icon: "shippingbox"),
@@ -91,6 +98,7 @@ struct QuickLocation: Identifiable {
 }
 
 struct DiskAnalyzerView: View {
+    @Environment(AppState.self) private var state
     @State private var model = AnalyzerModel()
     @State private var selection: Set<DiskEntry.ID> = []
     @State private var trashTarget: DiskEntry?
@@ -144,7 +152,7 @@ struct DiskAnalyzerView: View {
                         .foregroundStyle(.secondary)
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 12)], spacing: 12) {
-                    ForEach(QuickLocation.all) { loc in
+                    ForEach(QuickLocation.all(with: state.externalVolumes)) { loc in
                         LocationCard(icon: loc.icon, title: loc.name, subtitle: loc.url.path.abbreviatingHome) {
                             model.open(loc.url)
                         }
@@ -177,7 +185,7 @@ struct DiskAnalyzerView: View {
                 breadcrumb
                 Spacer(minLength: 8)
                 Menu {
-                    ForEach(QuickLocation.all) { loc in
+                    ForEach(QuickLocation.all(with: state.externalVolumes)) { loc in
                         Button { model.open(loc.url) } label: { Label(loc.name, systemImage: loc.icon) }
                     }
                     Divider()

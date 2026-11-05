@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import AppKit
 import Observation
 
 enum ScanStatus: Equatable {
@@ -39,6 +40,7 @@ final class AppState {
     var states: [String: ModuleState] = [:]
     var selection: Set<String> = []
     var volume = DiskUsage.volumeInfo()
+    var externalVolumes = Volumes.external()
 
     // MARK: Clean state
     var isCleaning = false
@@ -52,6 +54,27 @@ final class AppState {
         projectRoots = s.projectRoots
         projectMaxDepth = s.projectMaxDepth
         staleDays = s.staleDays
+        observeMounts()
+    }
+
+    /// Keeps the drive list current when a drive is plugged in or ejected, and rescans the drive module
+    /// so items on an ejected drive disappear. The state lives for the whole app, so the observers are never removed.
+    private func observeMounts() {
+        let center = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification, NSWorkspace.didRenameVolumeNotification] {
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self else { return }
+                    self.externalVolumes = Volumes.external()
+                    if self.state(ExternalDriveModule().id).status == .done { await self.scan(ExternalDriveModule().id) }
+                }
+            }
+        }
+    }
+
+    func refreshVolumes() {
+        volume = DiskUsage.volumeInfo()
+        externalVolumes = Volumes.external()
     }
 
     nonisolated static func defaultProjectRoots() -> [URL] { EngineSettings.defaultProjectRoots() }
@@ -88,7 +111,7 @@ final class AppState {
         }
         states[moduleID] = ModuleState(status: .done, result: sorted, scannedAt: Date())
         for item in sorted.items where item.selectedByDefault { selection.insert(item.id) }
-        volume = DiskUsage.volumeInfo()
+        refreshVolumes()
     }
 
     func scanAll(includeProjects: Bool = true) async {
@@ -139,6 +162,16 @@ final class AppState {
         return Self.removeNested(all).reduce(0) { $0 + $1.size }
     }
 
+    /// Reclaimable bytes on one volume: `nil` = the startup disk, otherwise a `/Volumes/<name>` path.
+    /// Command items (docker, brew…) have no path and count toward the startup disk.
+    func reclaimable(onVolume mount: String?) -> Int64 {
+        var seen = Set<String>()
+        let all = allModules.flatMap { items($0.id) }.filter {
+            seen.insert($0.id).inserted && Volumes.mountPoint(of: $0.path?.standardizedFileURL.path ?? "/") == mount
+        }
+        return Self.removeNested(all).reduce(0) { $0 + $1.size }
+    }
+
     // MARK: Clean
     func clean(_ items: [CleanItem]) async {
         guard !isCleaning, !items.isEmpty else { return }
@@ -158,6 +191,6 @@ final class AppState {
         // Rescan the affected modules
         let affected = Set(allModules.filter { m in self.items(m.id).contains { i in items.contains { $0.id == i.id } } }.map(\.id))
         for id in affected { await scan(id) }
-        volume = DiskUsage.volumeInfo()
+        refreshVolumes()
     }
 }

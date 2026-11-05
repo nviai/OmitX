@@ -9,7 +9,8 @@ enum CleanEngine {
     /// The fixed module list — a single source of truth so the app and CLI cannot drift apart.
     static func cleanModules() -> [any CleanModule] {
         [XcodeModule(), SimulatorModule(), AndroidModule(), FlutterModule(), JavaScriptModule(), PythonModule(),
-         LanguagesModule(), DockerModule(), HomebrewModule(), IDEModule(), AIAgentModule(), TempModule(), SystemModule()]
+         LanguagesModule(), DockerModule(), HomebrewModule(), IDEModule(), AIAgentModule(), TempModule(), SystemModule(),
+         ExternalDriveModule()]
     }
 
     static func projectModule(_ settings: EngineSettings) -> ProjectModule {

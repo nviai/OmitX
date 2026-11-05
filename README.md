@@ -37,6 +37,7 @@ distributed from [omitx.nviai.com](https://omitx.nviai.com).
 | `ai-agents` | Claude Code, Codex, Gemini CLI, opencode, Cursor CLI, Copilot CLI: caches, logs, old session transcripts (config, auth and memory are kept) |
 | `temp` | `/tmp` and `$TMPDIR` leftovers from agents, test runners and build tools — only your own entries with no socket, not open in any process (`lsof`) and unchanged for an hour |
 | `system` | User and system caches, logs, saved application state, Trash, iPhone backups, `.ipsw` |
+| `external` | Per-drive Trash (`.Trashes/<uid>`) and `.TemporaryItems` on every writable external drive under `/Volumes` (network shares, disk images and Time Machine disks are skipped) |
 | `projects` | Scans your work folders for `node_modules`, `build/`, `Pods`, `target/`, `.venv`… untouched for N days |
 
 Plus an **uninstaller** that removes an app with every leftover in `~/Library` and `/Library`, and a **disk analyzer** that browses folders by size.
@@ -45,7 +46,7 @@ Plus an **uninstaller** that removes an app with every leftover in `~/Library` a
 
 - Every item is rated Safe / Review / Risky. Only Safe is preselected; Risky requires an explicit acknowledgement.
 - A confirmation sheet lists each path and command before anything runs. Delete permanently or move to Trash.
-- Protected paths (`/`, `~`, `~/Library`, `~/Documents`, `/System`, `~/.ssh`, keychains) are never deleted, symlinks are never followed, and paths shared between modules count once.
+- Protected paths (`/`, `~`, `~/Library`, `~/Documents`, `/System`, `~/.ssh`, keychains, each `/Volumes/<drive>` root and its Spotlight/fseventsd/Time Machine folders) are never deleted, symlinks are never followed, and paths shared between modules count once.
 - Warns when Xcode, Android Studio, an editor or an emulator is running.
 
 ## CLI

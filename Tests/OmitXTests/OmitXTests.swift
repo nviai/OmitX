@@ -465,4 +465,64 @@ final class OmitXTests: XCTestCase {
         model.clear()
     }
 
+
+    // MARK: External drives
+
+    func testVolumePathHelpers() {
+        XCTAssertTrue(Volumes.isMountPointPath("/Volumes/T7"))
+        XCTAssertFalse(Volumes.isMountPointPath("/Volumes"))
+        XCTAssertFalse(Volumes.isMountPointPath("/Volumes/T7/a"))
+        XCTAssertEqual(Volumes.mountPoint(of: "/Volumes/T7/a/b"), "/Volumes/T7")
+        XCTAssertNil(Volumes.mountPoint(of: NSHomeDirectory() + "/a"))
+    }
+
+    func testVolumeGuards() {
+        for p in ["/Volumes", "/Volumes/T7", "/Volumes/T7/.Trashes", "/Volumes/T7/.Spotlight-V100",
+                  "/Volumes/T7/.Spotlight-V100/Store-V2", "/Volumes/T7/.fseventsd/0001", "/Volumes/T7/System/Library",
+                  "/Volumes/T7/Users", "/Volumes/T7/Backups.backupdb/Mac"] {
+            XCTAssertThrowsError(try Cleaner.validate(URL(fileURLWithPath: p)), p)
+        }
+        for p in ["/Volumes/T7/.Trashes/501/old.mov", "/Volumes/T7/work/app/node_modules", "/Volumes/T7/Users/me/x"] {
+            XCTAssertNoThrow(try Cleaner.validate(URL(fileURLWithPath: p)), p)
+        }
+        for p in ["/Volumes", "/Volumes/T7"] {
+            XCTAssertThrowsError(try Cleaner.validateContainer(URL(fileURLWithPath: p)), p)
+        }
+        XCTAssertNoThrow(try Cleaner.validateContainer(URL(fileURLWithPath: "/Volumes/T7/.Trashes/501")))
+    }
+
+    func testExternalDriveModuleFindsTrashAndTemp() async throws {
+        let uid = getuid()
+        _ = try write("T7/.Trashes/\(uid)/movie.mov", bytes: 200_000)
+        _ = try write("T7/.TemporaryItems/folders.\(uid)/x.tmp", bytes: 200_000)
+        _ = try write("T7/Photos/keep.jpg", bytes: 200_000)
+        let temp = tmp.appendingPathComponent("T7/.TemporaryItems/folders.\(uid)")
+        let old = Date().addingTimeInterval(-7200)
+        try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: temp.path)
+
+        let result = await ExternalDriveModule(volumeRoots: [tmp.appendingPathComponent("T7")]).scan()
+        XCTAssertEqual(result.items.count, 2)
+        let trash = try XCTUnwrap(result.items.first { $0.title == L("Thùng rác") })
+        XCTAssertEqual(trash.group, "T7")
+        XCTAssertFalse(trash.selectedByDefault)
+        XCTAssertEqual(trash.action, .deleteContents(tmp.appendingPathComponent("T7/.Trashes/\(uid)")))
+        let tempItem = try XCTUnwrap(result.items.first { $0.title != L("Thùng rác") })
+        XCTAssertTrue(tempItem.selectedByDefault)
+        XCTAssertFalse(result.items.contains { $0.detail?.contains("Photos") == true })
+    }
+
+    func testEmptyingTrashDeletesForRealInTrashMode() async throws {
+        let file = try write("T7/.Trashes/\(getuid())/movie.mov")
+        let folder = file.deletingLastPathComponent()
+        XCTAssertTrue(Cleaner.isTrashFolder(folder))
+        XCTAssertTrue(Cleaner.isTrashFolder(URL.homePath(".Trash")))
+        XCTAssertFalse(Cleaner.isTrashFolder(tmp))
+
+        let item = CleanItem(id: "t", title: "t", group: "g", size: DiskUsage.size(of: folder), safety: .caution,
+                             action: .deleteContents(folder), selectedByDefault: false)
+        let outcome = await Cleaner.clean(item, mode: .trash)
+        XCTAssertNil(outcome.error)
+        XCTAssertFalse(file.exists)
+        XCTAssertTrue(folder.exists)
+    }
 }

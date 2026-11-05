@@ -1336,7 +1336,7 @@
       }
     },
     "%lld mục" : {
-      "comment" : "Sources/OmitX/Views/DashboardView.swift:106; Sources/OmitX/Views/DiskAnalyzerView.swift:194",
+      "comment" : "Sources/OmitX/Views/DashboardView.swift:115; Sources/OmitX/Views/DiskAnalyzerView.swift:202",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -3295,7 +3295,7 @@
       }
     },
     "%lld mục không xoá được (đang bị dùng hoặc thiếu quyền)" : {
-      "comment" : "Sources/OmitX/Core/Cleaner.swift:89",
+      "comment" : "Sources/OmitX/Core/Cleaner.swift:113",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -15232,7 +15232,7 @@
       }
     },
     "Chuyển vào Thùng rác" : {
-      "comment" : "Sources/OmitX/Core/Cleaner.swift:10; Sources/OmitX/Modules/AppUninstaller.swift:98; Sources/OmitX/Views/DiskAnalyzerView.swift:119",
+      "comment" : "Sources/OmitX/Core/Cleaner.swift:10; Sources/OmitX/Modules/AppUninstaller.swift:98; Sources/OmitX/Views/DiskAnalyzerView.swift:127",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -15447,7 +15447,7 @@
       }
     },
     "Chuyển vào Thùng rác?" : {
-      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:117",
+      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:125",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -15662,7 +15662,7 @@
       }
     },
     "Chuyển vào Thùng rác…" : {
-      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:295",
+      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:303",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -18286,7 +18286,7 @@
       }
     },
     "Chưa quét" : {
-      "comment" : "Sources/OmitX/Views/DashboardView.swift:93; Sources/OmitX/Views/ModuleView.swift:47; Sources/OmitX/Views/ModuleView.swift:70",
+      "comment" : "Sources/OmitX/Views/DashboardView.swift:102; Sources/OmitX/Views/ModuleView.swift:47; Sources/OmitX/Views/ModuleView.swift:70",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -21726,7 +21726,7 @@
       }
     },
     "Chọn một thư mục để phân tích" : {
-      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:142",
+      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:150",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -23454,7 +23454,7 @@
       }
     },
     "Chọn…" : {
-      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:152; Sources/OmitX/Views/DiskAnalyzerView.swift:184",
+      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:160; Sources/OmitX/Views/DiskAnalyzerView.swift:192",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -25612,7 +25612,7 @@
       }
     },
     "Copy đường dẫn" : {
-      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:293; Sources/OmitX/Views/ModuleView.swift:205; Sources/OmitX/Views/UninstallerView.swift:327",
+      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:301; Sources/OmitX/Views/ModuleView.swift:205; Sources/OmitX/Views/UninstallerView.swift:327",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -28881,7 +28881,7 @@
       }
     },
     "Có thể dọn" : {
-      "comment" : "Sources/OmitX/Views/DashboardView.swift:53",
+      "comment" : "Sources/OmitX/Views/DashboardView.swift:62",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -32536,7 +32536,7 @@
       }
     },
     "Dung lượng" : {
-      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:262; Sources/OmitX/Views/UninstallerView.swift:12",
+      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:270; Sources/OmitX/Views/UninstallerView.swift:12",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -37488,6 +37488,9 @@
         }
       }
     },
+    "File tạm (.TemporaryItems)" : {
+      "comment" : "Sources/OmitX/Modules/ExternalDriveModule.swift:39"
+    },
     "File tạm (/tmp)" : {
       "comment" : "Sources/OmitX/Modules/TempModule.swift:14",
       "localizations" : {
@@ -37702,6 +37705,9 @@
           }
         }
       }
+    },
+    "File đã chuyển vào Thùng rác từ ổ này — vẫn chiếm chỗ trên ổ cho tới khi dọn. Không khôi phục được." : {
+      "comment" : "Sources/OmitX/Modules/ExternalDriveModule.swift:34"
     },
     "Gem cài trong bản này sẽ mất" : {
       "comment" : "Sources/OmitX/Modules/LanguagesModule.swift:68",
@@ -40714,7 +40720,7 @@
       }
     },
     "Hiện trong Finder" : {
-      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:292; Sources/OmitX/Views/ModuleView.swift:204; Sources/OmitX/Views/UninstallerView.swift:287",
+      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:300; Sources/OmitX/Views/ModuleView.swift:204; Sources/OmitX/Views/UninstallerView.swift:287",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -46088,6 +46094,9 @@
         }
       }
     },
+    "Không có ổ ngoài nào đang gắn vào máy (ổ chỉ đọc, ổ mạng và ổ Time Machine được bỏ qua)." : {
+      "comment" : "Sources/OmitX/Modules/ExternalDriveModule.swift:21"
+    },
     "Không kích hoạt được (%@)." : {
       "comment" : "Sources/OmitX/Pro/ProGate.swift:76",
       "localizations" : {
@@ -47594,7 +47603,7 @@
       }
     },
     "Không xoá được" : {
-      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:131",
+      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:139",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -47807,6 +47816,9 @@
           }
         }
       }
+    },
+    "Không đọc được Thùng rác trên %@ — cấp quyền Full Disk Access (hoặc \"Ổ đĩa di động\") cho OmitX." : {
+      "comment" : "Sources/OmitX/Modules/ExternalDriveModule.swift:47"
     },
     "Không đọc được danh sách simulator runtime." : {
       "comment" : "Sources/OmitX/Modules/SimulatorModule.swift:27",
@@ -52368,7 +52380,7 @@
       }
     },
     "Lần dọn gần nhất" : {
-      "comment" : "Sources/OmitX/Views/DashboardView.swift:56",
+      "comment" : "Sources/OmitX/Views/DashboardView.swift:65",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -54516,6 +54528,9 @@
           }
         }
       }
+    },
+    "Muốn dọn node_modules, build/… của project trên ổ ngoài: thêm thư mục đó trong Cài đặt → Project." : {
+      "comment" : "Sources/OmitX/Modules/ExternalDriveModule.swift:45"
     },
     "Máy này không chạy được Apple Intelligence — trợ lý cần Mac chip Apple." : {
       "comment" : "Sources/OmitX/Pro/Models/ChatTypes.swift:45",
@@ -59678,7 +59693,7 @@
       }
     },
     "Mở" : {
-      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:291",
+      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:299",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -61398,7 +61413,7 @@
       }
     },
     "Ngày sửa" : {
-      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:283",
+      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:291",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -64193,7 +64208,7 @@
       }
     },
     "OK" : {
-      "comment" : "Sources/OmitX/Views/AutomationView.swift:159; Sources/OmitX/Views/DiskAnalyzerView.swift:132",
+      "comment" : "Sources/OmitX/Views/AutomationView.swift:159; Sources/OmitX/Views/DiskAnalyzerView.swift:140",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -68708,7 +68723,7 @@
       }
     },
     "Quay lại" : {
-      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:169",
+      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:177",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -70428,7 +70443,7 @@
       }
     },
     "Quét lại" : {
-      "comment" : "Sources/OmitX/Views/DashboardView.swift:123; Sources/OmitX/Views/DiskAnalyzerView.swift:190; Sources/OmitX/Views/ModuleView.swift:52",
+      "comment" : "Sources/OmitX/Views/DashboardView.swift:132; Sources/OmitX/Views/DiskAnalyzerView.swift:198; Sources/OmitX/Views/ModuleView.swift:52",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -75803,7 +75818,7 @@
       }
     },
     "Thùng rác" : {
-      "comment" : "Sources/OmitX/Modules/SystemModule.swift:31",
+      "comment" : "Sources/OmitX/Modules/ExternalDriveModule.swift:33; Sources/OmitX/Modules/SystemModule.swift:31",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -76016,6 +76031,9 @@
           }
         }
       }
+    },
+    "Thùng rác và file tạm trên ổ cứng ngoài, USB, thẻ nhớ đang gắn vào máy" : {
+      "comment" : "Sources/OmitX/Modules/ExternalDriveModule.swift:12"
     },
     "Thư mục .venv / __pycache__ trong từng project nằm ở mục \"Project\"." : {
       "comment" : "Sources/OmitX/Modules/PythonModule.swift:85",
@@ -76448,7 +76466,7 @@
       }
     },
     "Thư mục cha" : {
-      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:174",
+      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:182",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -78813,7 +78831,7 @@
       }
     },
     "Tên" : {
-      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:254; Sources/OmitX/Views/RuleEditor.swift:48; Sources/OmitX/Views/UninstallerView.swift:13",
+      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:262; Sources/OmitX/Views/RuleEditor.swift:48; Sources/OmitX/Views/UninstallerView.swift:13",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -83328,7 +83346,7 @@
       }
     },
     "Vị trí" : {
-      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:186",
+      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:194",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -83541,6 +83559,9 @@
           }
         }
       }
+    },
+    "Vừa có app ghi vào trong 1 giờ qua — có thể đang lưu file" : {
+      "comment" : "Sources/OmitX/Modules/ExternalDriveModule.swift:40"
     },
     "Xcode đang mở — nên tắt Xcode trước khi xoá DerivedData / cache." : {
       "comment" : "Sources/OmitX/Modules/XcodeModule.swift:75",
@@ -83973,7 +83994,7 @@
       }
     },
     "Xem thư mục nào đang chiếm nhiều dung lượng nhất, bấm đúp để đi sâu vào." : {
-      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:143",
+      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:151",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -95886,7 +95907,7 @@
       }
     },
     "Đang tính dung lượng…" : {
-      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:199",
+      "comment" : "Sources/OmitX/Views/DiskAnalyzerView.swift:207",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -96531,7 +96552,7 @@
       }
     },
     "Đã chọn" : {
-      "comment" : "Sources/OmitX/Views/DashboardView.swift:54",
+      "comment" : "Sources/OmitX/Views/DashboardView.swift:63",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -96746,7 +96767,7 @@
       }
     },
     "Đã chọn %@" : {
-      "comment" : "Sources/OmitX/Views/DashboardView.swift:109",
+      "comment" : "Sources/OmitX/Views/DashboardView.swift:118",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -102056,6 +102077,9 @@
           }
         }
       }
+    },
+    "Ổ ngoài" : {
+      "comment" : "Sources/OmitX/Modules/ExternalDriveModule.swift:10"
     },
     "Ứng dụng" : {
       "comment" : "Sources/OmitX/Modules/AppUninstaller.swift:97",
