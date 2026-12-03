@@ -9,15 +9,20 @@ struct SystemModule: CleanModule {
     func scan() async -> ScanResult {
         var specs: [PathSpec] = []
 
-        // Each folder in ~/Library/Caches
+        // Each folder in ~/Library/Caches, except those another module lists more precisely
+        // (their own rating, note and blocking processes must apply, not a blanket Safe).
         let caches = URL.homePath("Library/Caches")
         for child in caches.children() {
             let name = child.lastPathComponent
-            let isApple = name.hasPrefix("com.apple.")
-            specs.append(PathSpec(child, name, group: "~/Library/Caches",
-                                  safety: isApple ? .caution : .safe,
-                                  note: isApple ? L("Cache hệ thống của Apple — tự tạo lại, nhưng có thể đang được dùng") : nil,
-                                  selected: !isApple))
+            if Self.coveredCaches.contains(name.lowercased()) { continue }
+            // Partly covered: list the other subfolders one by one instead of the whole folder
+            if let covered = Self.partlyCoveredCaches[name.lowercased()] {
+                for sub in child.children() where !covered(sub.lastPathComponent.lowercased()) {
+                    specs.append(Self.cacheSpec(sub, title: "\(name)/\(sub.lastPathComponent)", isApple: false))
+                }
+                continue
+            }
+            specs.append(Self.cacheSpec(child, title: name, isApple: name.hasPrefix("com.apple.")))
         }
 
         let g = L("Logs & trạng thái")
@@ -65,7 +70,43 @@ struct SystemModule: CleanModule {
             || (try? FileManager.default.contentsOfDirectory(atPath: URL.homePath(".Trash").path)) == nil {
             notes.append(L("Cấp quyền Full Disk Access cho OmitX để đo được Thùng rác, Mail, backup iPhone."))
         }
-        notes.append(L("Các cache dev (pip, CocoaPods, Yarn...) trong ~/Library/Caches cũng xuất hiện ở module tương ứng — chỉ tính 1 lần."))
+        notes.append(L("Các cache dev (pip, CocoaPods, Yarn...) trong ~/Library/Caches được liệt kê ở module tương ứng."))
         return ScanResult(items: items, notes: notes)
     }
+
+    private static func cacheSpec(_ url: URL, title: String, isApple: Bool) -> PathSpec {
+        PathSpec(url, title, group: "~/Library/Caches",
+                 safety: isApple ? .caution : .safe,
+                 note: isApple ? L("Cache hệ thống của Apple — tự tạo lại, nhưng có thể đang được dùng") : nil,
+                 selected: !isApple)
+    }
+
+    /// ~/Library/Caches folders (lowercased) that other modules list themselves. Keep in sync with the
+    /// `Library/Caches/...` paths of those modules.
+    static let coveredCaches: Set<String> = Set([
+        // Languages
+        "sccache", "Mozilla.sccache", "go-build", "gopls", "golangci-lint", "staticcheck", "Coursier",
+        "kotlin-language-server", "rubygems", "composer", "ccache", "bazelisk", "helm",
+        // AI agents, Docker / VMs, Flutter
+        "claude-cli-nodejs", "lima", "com.docker.docker", "flutter_engine",
+        // Python
+        "pip", "uv", "pipenv", "pdm",
+        // JavaScript
+        "Yarn", "pnpm", "deno", "node-gyp", "typescript", "electron", "electron-builder", "turbo", "esbuild",
+        "next-swc", "ms-playwright", "Cypress",
+        // IDEs
+        "com.microsoft.VSCode.ShipIt", "com.todesktop.230313mzl4w4u92.ShipIt", "com.exafunction.windsurf.ShipIt",
+        "Cursor", "cursor-updater", "vscode-cpptools", "JetBrains", "Zed", "com.sublimetext.4", "com.sublimemerge",
+        "com.github.GitHubClient", "com.fournova.Tower3", "com.axosoft.gitkraken",
+        // Xcode
+        "com.apple.dt.Xcode", "com.apple.dt.xcodebuild", "org.swift.swiftpm", "CocoaPods", "org.carthage.CarthageKit",
+        "com.mono.xamarin", "fastlane",
+    ].map { $0.lowercased() })
+
+    /// ~/Library/Caches folders (lowercased) where another module lists only some subfolders
+    /// (predicate on the lowercased subfolder name).
+    static let partlyCoveredCaches: [String: @Sendable (String) -> Bool] = [
+        "pypoetry": { ["cache", "artifacts", "virtualenvs", "repository"].contains($0) }, // PythonModule
+        "google": { $0.hasPrefix("androidstudio") },                                       // AndroidModule
+    ]
 }

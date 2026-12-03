@@ -10,8 +10,6 @@
 #                                               # the only build with --window-shot / --snapshot
 #
 # Environment:
-#   OMITX_PUBKEYS="k1:<64 hex>"     license public keys to embed (see below)
-#   OMITX_API_BASE=https://…        licensing backend (default https://omitx.nviai.com)
 #   OMITX_SIGN_ID="Developer ID Application: … (TEAMID)"
 #                                   sign for distribution with the hardened runtime;
 #                                   unset means ad-hoc signing, which only runs locally
@@ -72,23 +70,6 @@ fi
 if [ "$INSTALL" -eq 1 ] && [[ " ${ARCHS[*]} " != *" $HOST_ARCH "* ]]; then
     echo "✗ --install needs the $HOST_ARCH build; this run only makes: ${ARCHS[*]}"
     exit 1
-fi
-
-# License-verification public keys, embedded at packaging time rather than kept in the repo.
-#   OMITX_PUBKEYS="k1:<64 hex chars> k2:<hex>"   (from the backend's GET /api/v1/pubkey)
-# Release builds do NOT trust the dev key, so without this variable nobody can unlock Pro.
-LICENSE_KEYS=""
-for pair in ${OMITX_PUBKEYS:-}; do
-    kid="${pair%%:*}"
-    hex="${pair#*:}"
-    if [ ${#hex} -ne 64 ]; then
-        echo "✗ OMITX_PUBKEYS: key '$kid' must be 64 hex characters (raw 32 bytes, not PEM)"; exit 1
-    fi
-    LICENSE_KEYS="$LICENSE_KEYS
-        <key>$kid</key><string>$hex</string>"
-done
-if [ -z "$LICENSE_KEYS" ]; then
-    echo "⚠ OMITX_PUBKEYS not set — this build cannot verify licenses, so every Pro feature stays locked."
 fi
 
 # The icon is identical for every architecture, so render it once.
@@ -161,24 +142,14 @@ $localizations
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>NSAppleEventsUsageDescription</key><string>OmitX needs this to run cleanup commands that require administrator rights.</string>
-    <key>OmitXAPIBase</key><string>${OMITX_API_BASE:-https://omitx.nviai.com}</string>
-    <key>OmitXLicenseKeys</key>
-    <dict>$LICENSE_KEYS
-    </dict>
-    <key>NSAppTransportSecurity</key>
-    <dict>
-        <!-- Lets development builds talk to a backend on 127.0.0.1; production is always HTTPS. -->
-        <key>NSAllowsLocalNetworking</key><true/>
-    </dict>
 </dict>
 </plist>
 PLIST
 
-    # The LaunchAgent only matters for Pro builds — the community build has no --agent mode.
-    if [ -d "$ROOT/Pro/Sources/OmitXPro" ]; then
-        echo "▶ LaunchAgent"
-        mkdir -p "$app/Contents/Library/LaunchAgents"
-        cat > "$app/Contents/Library/LaunchAgents/$BUNDLE_ID.agent.plist" <<AGENT
+    # The background agent (`OmitX --agent`) that runs automation rules; registered via SMAppService.
+    echo "▶ LaunchAgent"
+    mkdir -p "$app/Contents/Library/LaunchAgents"
+    cat > "$app/Contents/Library/LaunchAgents/$BUNDLE_ID.agent.plist" <<AGENT
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -202,9 +173,6 @@ PLIST
 </dict>
 </plist>
 AGENT
-    else
-        echo "▶ Community build — skipping LaunchAgent"
-    fi
 
     if [ -n "$SIGN_ID" ]; then
         echo "▶ Signing with $SIGN_ID"

@@ -16,9 +16,8 @@ swift run                                   # development
 
 Grant **Full Disk Access** so OmitX can measure Trash, Mail, iPhone backups and other apps' containers.
 
-This repository builds the community edition: everything above, with the Pro screens showing an
-activation prompt. Official Pro builds are signed with a Developer ID, notarized by Apple and
-distributed from [omitx.nviai.com](https://omitx.nviai.com).
+OmitX is free and fully open source — every feature, including the assistant and automation, builds
+from this repository. No license key, no account.
 
 ## What it cleans
 
@@ -41,6 +40,11 @@ distributed from [omitx.nviai.com](https://omitx.nviai.com).
 | `projects` | Scans your work folders for `node_modules`, `build/`, `Pods`, `target/`, `.venv`… untouched for N days |
 
 Plus an **uninstaller** that removes an app with every leftover in `~/Library` and `/Library`, and a **disk analyzer** that browses folders by size.
+
+## Assistant and automation
+
+- **Assistant** (✨ panel): ask in plain language — "clean Xcode and simulators", "find projects untouched for 90 days". It runs on Apple's on-device Foundation Models (macOS 26 with Apple Intelligence), never sees the item list and has no delete tool: it describes what to clean, OmitX resolves it to Safe items only, and in *Propose* mode opens the usual confirmation sheet.
+- **Automation** (Settings → Automation): warn before the startup disk fills up and run cleanup rules on a schedule or below a free-space threshold — notify, ask for approval, or clean. A background agent (`OmitX --agent`, a Login Item you can turn off in System Settings) keeps watching after the window is closed. Needs the packaged app from `scripts/build-app.sh`, not `swift run`.
 
 ## Safety
 
@@ -81,7 +85,3 @@ Copyright (C) 2026 pha.le
 OmitX is free software: you can redistribute it and/or modify it under the terms of the
 **GNU General Public License, version 3** (GPL-3.0-only) — see [LICENSE](LICENSE).
 
-Building from this repository gives you the full community edition. The paid features
-(the chat assistant and background automation) live in a separate closed-source package and
-ship only in the official OmitX Pro builds, which the copyright holder distributes under
-separate terms.

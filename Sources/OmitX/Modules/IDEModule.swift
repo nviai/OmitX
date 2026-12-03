@@ -97,22 +97,28 @@ struct IDEModule: CleanModule {
         return dict.keys.map { root.appendingPathComponent($0) }.filter(\.exists)
     }
 
-    /// "IntelliJIdea2024.1", "IntelliJIdea2025.2" → the older ones.
+    /// "IntelliJIdea2024.1", "IntelliJIdea2025.2" → the older ones. Never preselected: an older version
+    /// may still be installed and in use (Toolbox keeps it for rollback, or two versions side by side).
     static func oldVersions(in dir: URL, group: String) -> [PathSpec] {
+        olderVersions(dir.children(includeHidden: false)).map { old in
+            PathSpec(old, L("Cấu hình \(old.lastPathComponent) (bản cũ)"), group: group, safety: .caution,
+                     note: L("Settings/plugin của phiên bản IDE cũ"), selected: false)
+        }
+    }
+
+    /// Groups versioned folders by the name before the first digit (product or channel:
+    /// "AndroidStudio" vs "AndroidStudioPreview", "PyCharm" vs "PyCharmCE") and returns all but
+    /// the newest of each group, ordered by name.
+    static func olderVersions(_ dirs: [URL]) -> [URL] {
         var byProduct: [String: [URL]] = [:]
-        for child in dir.children(includeHidden: false) {
-            let name = child.lastPathComponent
+        for dir in dirs {
+            let name = dir.lastPathComponent
             guard let idx = name.firstIndex(where: \.isNumber) else { continue }
-            byProduct[String(name[..<idx]), default: []].append(child)
+            byProduct[String(name[..<idx]), default: []].append(dir)
         }
-        var specs: [PathSpec] = []
-        for (_, list) in byProduct where list.count > 1 {
-            let sorted = list.sorted { ScanKit.versionLess($0.lastPathComponent, $1.lastPathComponent) }
-            for old in sorted.dropLast() {
-                specs.append(PathSpec(old, L("Cấu hình \(old.lastPathComponent) (bản cũ)"), group: group, safety: .caution,
-                                      note: L("Settings/plugin của phiên bản IDE cũ"), selected: true))
-            }
+        return byProduct.values.flatMap { list in
+            list.sorted { ScanKit.versionLess($0.lastPathComponent, $1.lastPathComponent) }.dropLast()
         }
-        return specs
+        .sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 }

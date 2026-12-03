@@ -31,22 +31,11 @@ struct ChatPanel: View {
     }
 
     @ViewBuilder private var content: some View {
-        if !Pro.isUnlocked {
-            VStack(spacing: 0) { gateHeader; Divider(); ProGateView(feature: .chat) }
-        } else if let model {
+        if let model {
             panel(model)
         } else {
             Color.clear
         }
-    }
-
-    /// Panel title while locked — keeps the same layout as when unlocked.
-    private var gateHeader: some View {
-        HStack {
-            Label("Trợ lý", systemImage: "sparkles").font(.headline)
-            Spacer()
-        }
-        .padding(.horizontal, 12).padding(.vertical, 10)
     }
 
     private func panel(_ model: ChatModel) -> some View {
@@ -103,7 +92,8 @@ struct ChatPanel: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
                 .help(L("Bắt đầu cuộc trò chuyện mới"))
-                .disabled(model.messages.isEmpty)
+                // Switching conversations mid-turn would append the reply to the wrong one.
+                .disabled(model.messages.isEmpty || model.isResponding)
             }
             if model.availability.isReady {
                 Picker("", selection: $model.mode) {
@@ -165,6 +155,7 @@ struct ChatPanel: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .disabled(model.isResponding)
             }
         }
     }

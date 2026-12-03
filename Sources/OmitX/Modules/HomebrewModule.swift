@@ -43,10 +43,20 @@ struct HomebrewModule: CleanModule {
     }
 
     /// "==> This operation would free approximately 1.2GB of disk space."
+    /// Homebrew's disk_usage_readable uses binary units (1GB = 1024³ bytes), unlike docker's decimal ones.
     static func parseFreeSize(_ text: String) -> Int64 {
         guard let range = text.range(of: "free approximately ") else { return 0 }
         let rest = text[range.upperBound...]
         let token = rest.split(separator: " ").first.map(String.init) ?? ""
-        return ByteFormat.parse(token)
+        let scanner = Scanner(string: token)
+        guard let value = scanner.scanDouble() else { return 0 }
+        let mult: Double = switch token[scanner.currentIndex...].uppercased() {
+        case "KB": 1024
+        case "MB": 1024 * 1024
+        case "GB": 1024 * 1024 * 1024
+        case "TB": 1024 * 1024 * 1024 * 1024
+        default: 1
+        }
+        return Int64(value * mult)
     }
 }

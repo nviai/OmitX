@@ -7,6 +7,8 @@ struct AndroidModule: CleanModule {
     let summary = L("Gradle caches & wrapper cũ, Android SDK (system images, build-tools, NDK), AVD, Android Studio")
 
     static let stopGradle = ShellCommand(executable: "pkill", arguments: ["-f", "GradleDaemon"])
+    /// Processes that hold ~/.gradle open (a daemon mid-build, Android Studio syncing).
+    static let gradleUsers = ["GradleDaemon", "Android Studio"]
 
     func scan() async -> ScanResult {
         var specs: [PathSpec] = []
@@ -15,28 +17,33 @@ struct AndroidModule: CleanModule {
         // ---- Gradle ----
         let gradle = URL.homePath(".gradle")
         let g = "Gradle"
+        // A running build or IDE sync uses these: unattended cleans skip them (blocking); an interactive
+        // clean warns, then stops the daemon (preCommand).
+        let gradleUsers = Self.gradleUsers
         specs += [
             PathSpec(gradle.appendingPathComponent("caches"), "Gradle caches", group: g,
                      note: L("Dừng Gradle daemon rồi xoá. Lần build sau sẽ tải lại dependency."),
-                     preCommand: Self.stopGradle),
-            PathSpec(gradle.appendingPathComponent("daemon"), "Gradle daemon logs", group: g, preCommand: Self.stopGradle),
-            PathSpec(gradle.appendingPathComponent("native"), "Gradle native", group: g),
+                     blocking: gradleUsers, preCommand: Self.stopGradle),
+            PathSpec(gradle.appendingPathComponent("daemon"), "Gradle daemon logs", group: g,
+                     blocking: gradleUsers, preCommand: Self.stopGradle),
+            PathSpec(gradle.appendingPathComponent("native"), "Gradle native", group: g,
+                     blocking: gradleUsers, preCommand: Self.stopGradle),
             PathSpec(gradle.appendingPathComponent(".tmp"), "Gradle tmp", group: g),
             PathSpec(gradle.appendingPathComponent("build-scan-data"), "Build scan data", group: g),
             PathSpec(gradle.appendingPathComponent("kotlin-profile"), "Kotlin profile", group: g),
             PathSpec(gradle.appendingPathComponent("jdks"), L("JDK do Gradle tự tải"), group: g, safety: .caution),
         ]
 
-        // Wrapper dists — keep the newest
+        // Wrapper dists — keep the newest. It is Caution, not just unselected: unattended cleans take every Safe item.
         let dists = gradle.appendingPathComponent("wrapper/dists").children(includeHidden: false)
             .filter { $0.lastPathComponent.hasPrefix("gradle-") }
             .sorted { ScanKit.versionLess(Self.gradleVersion($0), Self.gradleVersion($1)) }
         let newestVersion = dists.last.map(Self.gradleVersion)
         for d in dists {
             let newest = Self.gradleVersion(d) == newestVersion
-            specs.append(PathSpec(d, d.lastPathComponent, group: "Gradle Wrapper",
+            specs.append(PathSpec(d, d.lastPathComponent, group: "Gradle Wrapper", safety: newest ? .caution : .safe,
                                   note: newest ? L("Bản mới nhất — giữ lại") : L("Project cần bản này sẽ tự tải lại"),
-                                  selected: !newest))
+                                  selected: !newest, blocking: ["GradleDaemon"]))
         }
 
         // ---- Android SDK ----
@@ -95,13 +102,11 @@ struct AndroidModule: CleanModule {
         ]
         specs += Self.studioDirs(URL.homePath("Library/Caches/Google"), kind: "Cache")
         specs += Self.studioDirs(URL.homePath("Library/Logs/Google"), kind: "Logs")
-        // Config of old Android Studio versions (keep the newest)
-        let configs = URL.homePath("Library/Application Support/Google").children(includeHidden: false)
-            .filter { $0.lastPathComponent.hasPrefix("AndroidStudio") }
-            .sorted { ScanKit.versionLess($0.lastPathComponent, $1.lastPathComponent) }
-        for c in configs.dropLast() {
+        // Config of old Android Studio versions: keep the newest per channel (stable, Preview…).
+        // Never preselected — an older version may still be installed and in use.
+        for c in Self.oldStudioConfigs(in: URL.homePath("Library/Application Support/Google")) {
             specs.append(PathSpec(c, L("Cấu hình \(c.lastPathComponent) (bản cũ)"), group: a, safety: .caution,
-                                  note: L("Settings/plugin của phiên bản Android Studio cũ đã được migrate"), selected: true))
+                                  note: L("Settings/plugin của phiên bản Android Studio cũ đã được migrate"), selected: false))
         }
 
         var notes: [String] = []
@@ -125,6 +130,12 @@ struct AndroidModule: CleanModule {
             return PathSpec(v, v.lastPathComponent, group: group, safety: .caution,
                             note: newest ? L("Bản mới nhất") : note, selected: false)
         }
+    }
+
+    /// "AndroidStudio2024.3", "AndroidStudio2025.1", "AndroidStudioPreview2023.1" → ["AndroidStudio2024.3"]:
+    /// versions are compared within a channel only, so a Preview never outranks the stable config.
+    static func oldStudioConfigs(in dir: URL) -> [URL] {
+        IDEModule.olderVersions(dir.children(includeHidden: false).filter { $0.lastPathComponent.hasPrefix("AndroidStudio") })
     }
 
     static func studioDirs(_ dir: URL, kind: String) -> [PathSpec] {

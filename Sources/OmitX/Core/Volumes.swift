@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 
 /// A mounted volume other than the startup disk (external SSD/HDD, USB stick, SD card, second partition).
 struct MountedVolume: Identifiable, Hashable, Sendable {
@@ -51,6 +52,18 @@ enum Volumes {
         guard path.hasPrefix("/Volumes/") else { return nil }
         let parts = path.split(separator: "/", omittingEmptySubsequences: true)
         return parts.count >= 2 ? "/\(parts[0])/\(parts[1])" : nil
+    }
+
+    /// Whether a volume is mounted at `/Volumes/<name>` right now — not a leftover folder on the startup disk
+    /// (as after an eject) and not a symlink (`/Volumes/Macintosh HD` → `/`).
+    static func isMounted(_ mount: String) -> Bool {
+        guard isMountPointPath(mount) else { return false }
+        var st = stat()
+        guard lstat(mount, &st) == 0, st.st_mode & S_IFMT == S_IFDIR else { return false }
+        var fs = statfs()
+        guard statfs(mount, &fs) == 0 else { return false }
+        let mountedOn = withUnsafeBytes(of: &fs.f_mntonname) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        return mountedOn.compare(mount, options: .caseInsensitive) == .orderedSame
     }
 
     static func isTimeMachine(_ url: URL) -> Bool {

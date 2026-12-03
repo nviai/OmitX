@@ -103,10 +103,10 @@ final class ChatRestoreTests: XCTestCase {
         ChatMessage(role: .assistant, text: "74 GB free."),
     ])
 
-    private func reopen(with engine: (any ChatEngine)?) -> ChatModel {
-        let previous = Pro.chat
-        defer { Pro.chat = previous }
-        Pro.chat = engine
+    private func reopen(with engine: any ChatEngine) -> ChatModel {
+        let previous = Engines.chat
+        defer { Engines.chat = previous }
+        Engines.chat = engine
         // A fresh model has no messages, so open() persists nothing to the real history file.
         let model = ChatModel(state: AppState(), onPropose: { _ in })
         model.open(saved)
@@ -123,9 +123,5 @@ final class ChatRestoreTests: XCTestCase {
 
     func testNoteAppearsWhenTheEngineCannotRestore() {
         XCTAssertTrue(reopen(with: FakeEngine(canRestore: false)).reopened)
-    }
-
-    func testNoteAppearsWithoutAnEngine() {
-        XCTAssertTrue(reopen(with: nil).reopened, "community build: history is read-only")
     }
 }

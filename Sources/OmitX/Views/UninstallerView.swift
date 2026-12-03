@@ -50,7 +50,8 @@ final class UninstallerModel {
         checked = []
         guard let app = selected else { return }
         loadingLeftovers = true
-        let found = await Task.detached { await AppUninstaller.leftovers(for: app) }.value
+        let others = apps.filter { $0.id != app.id }
+        let found = await Task.detached { await AppUninstaller.leftovers(for: app, others: others) }.value
         guard selectedID == app.id else { return }
         leftovers = found
         checked = Set(found.filter(\.selectedByDefault).map(\.id))
@@ -91,9 +92,19 @@ struct UninstallerView: View {
             }
         }
         .sheet(item: $confirm) { payload in
-            let app = model.selected
-            ConfirmCleanSheet(items: payload.items) {
-                if let app { await AppUninstaller.quit(app) }
+            // Quit the app only when the .app itself is being removed, never for leftovers alone
+            if let app = model.apps.first(where: { app in payload.items.contains { $0.id == "app:\(app.url.path)" } }) {
+                let running = !AppUninstaller.runningInstances(of: app).isEmpty
+                ConfirmCleanSheet(
+                    items: payload.items,
+                    notice: running ? (L("\(app.name) đang chạy và sẽ được yêu cầu thoát"),
+                                       L("Nếu app không thoát (ví dụ đang hỏi lưu tài liệu), việc gỡ sẽ bị huỷ.")) : nil
+                ) {
+                    await AppUninstaller.quit(app)
+                        ? nil : L("\(app.name) chưa thoát (có thể đang chờ lưu tài liệu). Hãy lưu và thoát app rồi thử lại.")
+                }
+            } else {
+                ConfirmCleanSheet(items: payload.items)
             }
         }
     }

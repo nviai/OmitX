@@ -4,11 +4,17 @@ struct ConfirmCleanSheet: View {
     @Environment(AppState.self) private var state
     @Environment(\.dismiss) private var dismiss
     let items: [CleanItem]
-    /// Runs before cleaning (e.g. quitting the app when uninstalling).
-    var beforeClean: (() async -> Void)? = nil
+    /// Extra warning shown in the sheet (e.g. "X is running and will be asked to quit").
+    var notice: (title: String, detail: String)? = nil
+    /// Runs before cleaning (e.g. quitting the app when uninstalling). Returns an error message to abort the clean;
+    /// the sheet then stays open and shows it.
+    var beforeClean: (() async -> String?)? = nil
 
     @State private var acknowledged = false
     @State private var blockers: [String] = []
+    @State private var preparing = false
+    @State private var beforeError: String?
+    @State private var beforeTask: Task<Void, Never>?
 
     private var dangerous: [CleanItem] { items.filter { $0.safety == .danger } }
     private var caution: [CleanItem] { items.filter { $0.safety == .caution } }
@@ -39,6 +45,12 @@ struct ConfirmCleanSheet: View {
             if !blockers.isEmpty {
                 warningBox(.orange, L("Đang chạy: \(blockers.joined(separator: ", "))"),
                            L("Nên tắt các ứng dụng này trước để tránh lỗi hoặc file bị tạo lại ngay."))
+            }
+            if let notice {
+                warningBox(.orange, notice.title, notice.detail)
+            }
+            if let beforeError {
+                warningBox(.red, L("Chưa dọn gì cả"), beforeError)
             }
             if needsAdmin {
                 Label("Một số mục cần quyền admin — macOS sẽ hỏi mật khẩu.", systemImage: "lock.shield")
@@ -72,23 +84,44 @@ struct ConfirmCleanSheet: View {
             }
 
             HStack {
+                if preparing {
+                    ProgressView().controlSize(.small)
+                    Text("Đang chuẩn bị…").font(.callout).foregroundStyle(.secondary)
+                }
                 Spacer()
-                Button("Huỷ", role: .cancel) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
+                Button("Huỷ", role: .cancel) {
+                    beforeTask?.cancel()
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
                 Button(role: .destructive) {
                     let items = self.items
-                    let before = beforeClean
-                    dismiss()
-                    Task {
-                        await before?()
-                        await state.clean(items)
+                    let appState = self.state
+                    guard let before = beforeClean else {
+                        dismiss()
+                        Task { await appState.clean(items) }
+                        return
+                    }
+                    preparing = true
+                    beforeError = nil
+                    beforeTask = Task {
+                        // Abort (and keep the sheet open) when the pre-clean step fails, e.g. the app did not quit
+                        let error = await before()
+                        preparing = false
+                        guard !Task.isCancelled else { return }
+                        if let error {
+                            beforeError = error
+                            return
+                        }
+                        dismiss()
+                        await appState.clean(items)
                     }
                 } label: {
                     Text("Dọn dẹp").frame(minWidth: 80)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
-                .disabled(!dangerous.isEmpty && !acknowledged)
+                .disabled((!dangerous.isEmpty && !acknowledged) || preparing || state.isCleaning)
             }
         }
         .padding(20)
@@ -142,6 +175,10 @@ struct CleanResultSheet: View {
                     Text("Đã giải phóng \(ByteFormat.string(entry.freed))").font(.title2.bold())
                     Text("\(entry.outcomes.count - entry.failures.count)/\(entry.outcomes.count) mục thành công")
                         .foregroundStyle(.secondary)
+                    if entry.movedToTrash > 0 {
+                        Text("Đã chuyển \(ByteFormat.string(entry.movedToTrash)) vào Thùng rác — dọn Thùng rác để lấy lại dung lượng.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
             List(entry.outcomes) { o in
@@ -158,7 +195,7 @@ struct CleanResultSheet: View {
                         }
                     }
                     Spacer()
-                    SizeText(bytes: o.freed)
+                    SizeText(bytes: o.freed + o.movedToTrash)
                 }
             }
             .listStyle(.bordered)

@@ -92,18 +92,103 @@ struct CleanItem: Identifiable, Hashable, Codable, Sendable {
 }
 
 extension CleanItem {
-    /// Drops items nested inside another item in the list, so sizes are not counted twice.
-    static func removeNested(_ items: [CleanItem]) -> [CleanItem] {
-        let all = Set(items.flatMap(\.paths).map(\.standardizedFileURL.path))
-        return items.filter { item in
-            guard var p = item.path?.standardizedFileURL.path else { return true }
-            // Walk up the parent folders; if a parent is also in the list, drop this item
-            while let slash = p.lastIndex(of: "/"), slash != p.startIndex {
-                p = String(p[..<slash])
-                if all.contains(p) { return false }
-            }
-            return true
+    /// Folds the restrictions of another copy of the same data (or of data inside this item) into this item,
+    /// so the result is never less protective than either: the stricter safety (with its note), every
+    /// blocking process, preselected only if both are, and no timestamp unless both have one (the newest).
+    mutating func absorbRestrictions(of other: CleanItem) {
+        if other.safety > safety {
+            safety = other.safety
+            if let n = other.note { note = n }
         }
+        for name in other.blockingProcesses where !blockingProcesses.contains(name) { blockingProcesses.append(name) }
+        selectedByDefault = selectedByDefault && other.selectedByDefault
+        if let mine = lastModified, let theirs = other.lastModified { lastModified = max(mine, theirs) } else { lastModified = nil }
+    }
+
+    /// Standardized paths whose data this item destroys (the container itself for "delete contents").
+    var scopePaths: [String] { paths.map(\.standardizedFileURL.path) }
+
+    /// Whether the action removes its path(s) entirely (as opposed to emptying a container or running a command).
+    private var deletesWholePath: Bool {
+        switch action {
+        case .delete, .commandThenDelete, .recycle, .deletePaths: true
+        case .deleteContents, .command: false
+        }
+    }
+
+    /// Deduplicates `items` by ID (first copy kept) and hardens each one with the restrictions of every item in
+    /// `context` that has the same ID or lives at / inside one of its paths: deleting a parent destroys its children,
+    /// so a Safe parent of a Caution or blocked child must be treated as Caution / blocked too.
+    static func hardened(_ items: [CleanItem], context: [CleanItem]) -> [CleanItem] {
+        var out: [CleanItem] = []
+        var indexByID: [String: Int] = [:]
+        for item in items {
+            if let i = indexByID[item.id] { out[i].absorbRestrictions(of: item) } else {
+                indexByID[item.id] = out.count
+                out.append(item)
+            }
+        }
+        var indexByPath: [String: [Int]] = [:]
+        for (i, item) in out.enumerated() {
+            for p in item.scopePaths { indexByPath[p, default: []].append(i) }
+        }
+        for other in context {
+            var targets = Set<Int>()
+            if let i = indexByID[other.id] { targets.insert(i) }
+            for p in other.scopePaths { targets.formUnion(ancestorsOrSelf(of: p).flatMap { indexByPath[$0] ?? [] }) }
+            for i in targets { out[i].absorbRestrictions(of: other) }
+        }
+        return out
+    }
+
+    /// `/a/b/c` → [`/a/b/c`, `/a/b`, `/a`].
+    private static func ancestorsOrSelf(of path: String) -> [String] {
+        var out = [path]
+        var p = path
+        while let slash = p.lastIndex(of: "/"), slash != p.startIndex {
+            p = String(p[..<slash])
+            out.append(p)
+        }
+        return out
+    }
+
+    /// Drops items nested inside another item in the list (and duplicate copies of the same item), so sizes are
+    /// not counted twice. The item that is kept absorbs the restrictions of everything it swallows
+    /// (`absorbRestrictions`), so a Safe parent never hides a Caution rating or a blocking process of a child.
+    static func removeNested(_ items: [CleanItem]) -> [CleanItem] {
+        let all = Set(items.flatMap(\.scopePaths))
+        let wholeDeleted = Set(items.filter(\.deletesWholePath).flatMap(\.scopePaths))
+        var kept: [CleanItem] = []
+        var keptByID: [String: Int] = [:]
+        var keptByKey: [String: Int] = [:]
+        var swallowed: [CleanItem] = []
+        for item in items {
+            if let i = keptByID[item.id] { kept[i].absorbRestrictions(of: item); continue }
+            if let p = item.path?.standardizedFileURL.path {
+                // A parent folder is also in the list, or the same folder is deleted as a whole
+                let nested = ancestorsOrSelf(of: p).dropFirst().contains { all.contains($0) }
+                    || (!item.deletesWholePath && wholeDeleted.contains(p))
+                if nested { swallowed.append(item); continue }
+                let key = item.deletesWholePath ? p : p + "/*"
+                if let i = keptByKey[key] { kept[i].absorbRestrictions(of: item); continue }
+                keptByKey[key] = kept.count
+            }
+            keptByID[item.id] = kept.count
+            kept.append(item)
+        }
+        guard !swallowed.isEmpty else { return kept }
+        var keptByPath: [String: [Int]] = [:]
+        for (i, item) in kept.enumerated() {
+            for p in item.scopePaths { keptByPath[p, default: []].append(i) }
+        }
+        for item in swallowed {
+            let owners = Set(item.scopePaths.flatMap { ancestorsOrSelf(of: $0).flatMap { keptByPath[$0] ?? [] } })
+            // Its parent was itself swallowed through a path the kept item does not cover: keep it, so its
+            // restrictions are not lost (rare; may count some bytes twice).
+            if owners.isEmpty { kept.append(item); continue }
+            for i in owners { kept[i].absorbRestrictions(of: item) }
+        }
+        return kept
     }
 }
 

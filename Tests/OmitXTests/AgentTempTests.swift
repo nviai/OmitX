@@ -4,6 +4,9 @@ import Darwin
 
 final class AgentTempTests: XCTestCase {
     var tmp: URL!
+    /// The scan clock. ctime (counted by TreeInfo) cannot be backdated, so instead of making files old the
+    /// tests move "now" forward and give files mtimes relative to it (in the real future, so they beat ctime).
+    let now = Date().addingTimeInterval(30 * 86_400)
 
     override func setUpWithError() throws {
         tmp = FileManager.default.temporaryDirectory.appendingPathComponent("omitx-agent-tests-\(UUID().uuidString)")
@@ -18,13 +21,13 @@ final class AgentTempTests: XCTestCase {
         try? FileManager.default.removeItem(at: tmp)
     }
 
-    /// Creates `rel` with `bytes` of data and backdates it (and its parent folders inside tmp) by `age` seconds.
+    /// Creates `rel` with `bytes` of data and dates it (and its parent folders inside tmp) `age` seconds before `now`.
     @discardableResult
     private func write(_ rel: String, bytes: Int = 2_000_000, age: TimeInterval) throws -> URL {
         let url = tmp.appendingPathComponent(rel)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(repeating: 1, count: bytes).write(to: url)
-        let date = Date().addingTimeInterval(-age)
+        let date = now.addingTimeInterval(-age)
         var dir = url
         while dir.path.count > tmp.path.count {
             try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: dir.path)
@@ -35,7 +38,7 @@ final class AgentTempTests: XCTestCase {
 
     private func scan(open: Set<String> = []) async -> [CleanItem] {
         let root = TempModule.Root(url: tmp, label: "/tmp", containers: ["claude-\(getuid())"])
-        return await TempModule.scan(root, uid: getuid(), open: open)
+        return await TempModule.scan(root, uid: getuid(), open: open, now: now)
     }
 
     // MARK: AI agents
@@ -91,7 +94,7 @@ final class AgentTempTests: XCTestCase {
     func testTempWithoutLsofNeverPreselects() async throws {
         try write("old/a.bin", age: 5 * 86_400)
         let root = TempModule.Root(url: tmp, label: "/tmp", containers: [])
-        let items = await TempModule.scan(root, uid: getuid(), open: nil)
+        let items = await TempModule.scan(root, uid: getuid(), open: nil, now: now)
         XCTAssertEqual(items.first { $0.title == "old" }?.safety, .caution)
         XCTAssertFalse(items.contains { $0.selectedByDefault })
     }

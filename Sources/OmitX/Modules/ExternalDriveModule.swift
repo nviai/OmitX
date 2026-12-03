@@ -13,6 +13,8 @@ struct ExternalDriveModule: CleanModule {
 
     /// Volume roots to scan; nil = every mounted external volume. Tests pass temporary folders.
     var volumeRoots: [URL]? = nil
+    /// Reference time for the idle check; nil = now. Tests cannot backdate ctime, so they move the clock forward.
+    var now: Date? = nil
 
     func scan() async -> ScanResult {
         let volumes: [(url: URL, name: String)] = volumeRoots.map { $0.map { ($0, $0.lastPathComponent) } }
@@ -22,23 +24,34 @@ struct ExternalDriveModule: CleanModule {
         }
 
         let uid = getuid()
-        let tempCutoff = Date().addingTimeInterval(-3600)
+        let tempCutoff = (now ?? Date()).addingTimeInterval(-3600)
         var specs: [PathSpec] = []
         var unreadable: [String] = []
         for (root, name) in volumes {
-            let trash = root.appendingPathComponent(".Trashes/\(uid)")
-            if trash.exists, (try? FileManager.default.contentsOfDirectory(atPath: trash.path)) == nil {
-                unreadable.append(name)
-            }
-            specs.append(PathSpec(trash, L("Thùng rác"), group: name, safety: .caution,
-                                  note: L("File đã chuyển vào Thùng rác từ ổ này — vẫn chiếm chỗ trên ổ cho tới khi dọn. Không khôi phục được."),
-                                  contentsOnly: true, selected: false))
+            var rootStat = stat()
+            guard lstat(root.path, &rootStat) == 0 else { continue }
+            let device = rootStat.st_dev
 
+            let trash = root.appendingPathComponent(".Trashes/\(uid)")
+            if Self.isRealDirectory(trash, device: device) {
+                if (try? FileManager.default.contentsOfDirectory(atPath: trash.path)) == nil {
+                    unreadable.append(name)
+                }
+                specs.append(PathSpec(trash, L("Thùng rác"), group: name, safety: .caution,
+                                      note: L("File đã chuyển vào Thùng rác từ ổ này — vẫn chiếm chỗ trên ổ cho tới khi dọn. Không khôi phục được."),
+                                      contentsOnly: true, selected: false))
+            }
+
+            // Safe-save copies are written deep inside (folders.<uid>/TemporaryItems/NSIRD_*), which never
+            // touches the container's own mtime: judge idleness by the newest mtime/ctime of the whole subtree.
             let temp = root.appendingPathComponent(".TemporaryItems/folders.\(uid)")
-            let idle = (temp.modificationDate ?? .distantPast) < tempCutoff
-            specs.append(PathSpec(temp, L("File tạm (.TemporaryItems)"), group: name, safety: idle ? .safe : .caution,
-                                  note: idle ? nil : L("Vừa có app ghi vào trong 1 giờ qua — có thể đang lưu file"),
-                                  contentsOnly: true, selected: idle))
+            if Self.isRealDirectory(temp, device: device),
+               let info = TreeInfo.walk(temp, device: device), !info.crossesDevice {
+                let idle = !info.hasSpecial && info.newest < tempCutoff
+                specs.append(PathSpec(temp, L("File tạm (.TemporaryItems)"), group: name, safety: idle ? .safe : .caution,
+                                      note: idle ? nil : L("Vừa có app ghi vào trong 1 giờ qua — có thể đang lưu file"),
+                                      contentsOnly: true, selected: idle))
+            }
         }
 
         let items = await ScanKit.measure(specs)
@@ -47,5 +60,14 @@ struct ExternalDriveModule: CleanModule {
             notes.insert(L("Không đọc được Thùng rác trên \(unreadable.joined(separator: ", ")) — cấp quyền Full Disk Access (hoặc \"Ổ đĩa di động\") cho OmitX."), at: 0)
         }
         return ScanResult(items: items, notes: notes)
+    }
+
+    /// `url` and its parent (`.Trashes`, `.TemporaryItems`) are real folders — not symlinks — on the volume's
+    /// own filesystem, so deleting the contents cannot reach outside the drive.
+    static func isRealDirectory(_ url: URL, device: dev_t) -> Bool {
+        [url.deletingLastPathComponent(), url].allSatisfy { dir in
+            var st = stat()
+            return lstat(dir.path, &st) == 0 && st.st_mode & S_IFMT == S_IFDIR && st.st_dev == device
+        }
     }
 }

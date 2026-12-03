@@ -44,8 +44,11 @@ enum AppLanguage {
     static func relaunch() {
         let config = NSWorkspace.OpenConfiguration()
         config.createsNewApplicationInstance = true
-        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { _, _ in
-            DispatchQueue.main.async { NSApp.terminate(nil) }
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { _, error in
+            Task { @MainActor in
+                // Quit only once the new instance is up; otherwise the user would be left with no app at all.
+                if let error { NSAlert(error: error).runModal() } else { NSApp.terminate(nil) }
+            }
         }
     }
 

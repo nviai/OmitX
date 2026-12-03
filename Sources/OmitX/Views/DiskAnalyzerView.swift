@@ -101,7 +101,8 @@ struct DiskAnalyzerView: View {
     @Environment(AppState.self) private var state
     @State private var model = AnalyzerModel()
     @State private var selection: Set<DiskEntry.ID> = []
-    @State private var trashTarget: DiskEntry?
+    /// Entries waiting for the move-to-Trash confirmation (one, or the whole multi-selection).
+    @State private var trashTargets: [DiskEntry] = []
     @State private var errorText: String?
 
     var body: some View {
@@ -122,19 +123,22 @@ struct DiskAnalyzerView: View {
             if model.current == nil, let folder = DebugLaunch.analyzerFolder { model.open(folder) }
 #endif
         }
-        .alert("Chuyển vào Thùng rác?", isPresented: Binding(get: { trashTarget != nil }, set: { if !$0 { trashTarget = nil } }),
-               presenting: trashTarget) { entry in
+        .alert("Chuyển vào Thùng rác?", isPresented: Binding(get: { !trashTargets.isEmpty }, set: { if !$0 { trashTargets = [] } }),
+               presenting: trashTargets) { entries in
             Button("Chuyển vào Thùng rác", role: .destructive) {
                 Task {
-                    do {
-                        try await Cleaner.remove(entry.url, mode: .trash)
-                        model.refresh()
-                    } catch { errorText = error.localizedDescription }
+                    for entry in entries {
+                        do { try await Cleaner.remove(entry.url, mode: .trash) }
+                        catch { errorText = error.localizedDescription }
+                    }
+                    model.refresh()
                 }
             }
             Button("Huỷ", role: .cancel) {}
-        } message: { entry in
-            Text("\(entry.url.path)\n\(entry.size.map(ByteFormat.string) ?? "")")
+        } message: { entries in
+            // Every path is listed, so the user sees exactly what is about to move.
+            let sizes = entries.compactMap(\.size)
+            Text("\(entries.map(\.url.path).joined(separator: "\n"))\n\(sizes.isEmpty ? "" : ByteFormat.string(sizes.reduce(0, +)))")
         }
         .alert("Không xoá được", isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
             Button("OK") {}
@@ -295,22 +299,30 @@ struct DiskAnalyzerView: View {
         }
         .onChange(of: model.sortOrder) { model.sort() }
         .contextMenu(forSelectionType: DiskEntry.ID.self) { ids in
-            if let entry = entry(ids) {
+            // Right-clicking inside a multi-selection passes the whole selection: single-item actions
+            // (open, copy path) only make sense for one row, the rest act on every selected row.
+            let selected = entries(ids)
+            if selected.count == 1, let entry = selected.first {
                 if entry.isDirectory { Button("Mở") { model.open(entry.url) } }
                 Button("Hiện trong Finder") { Finder.reveal(entry.url) }
                 Button("Copy đường dẫn") { Finder.copy(entry.url.path) }
                 Divider()
-                Button("Chuyển vào Thùng rác…", role: .destructive) { trashTarget = entry }
+                Button("Chuyển vào Thùng rác…", role: .destructive) { trashTargets = [entry] }
+            } else if !selected.isEmpty {
+                Button("Hiện trong Finder") { Finder.reveal(selected.map(\.url)) }
+                Divider()
+                Button("Chuyển vào Thùng rác…", role: .destructive) { trashTargets = selected }
             }
         } primaryAction: { ids in
-            guard let entry = entry(ids) else { return }
+            let selected = entries(ids)
+            guard selected.count == 1, let entry = selected.first else { return }
             if entry.isDirectory { model.open(entry.url) } else { NSWorkspace.shared.open(entry.url) }
         }
     }
 
-    private func entry(_ ids: Set<DiskEntry.ID>) -> DiskEntry? {
-        guard let id = ids.first else { return nil }
-        return model.entries.first { $0.id == id }
+    /// The entries for a selection, in table order.
+    private func entries(_ ids: Set<DiskEntry.ID>) -> [DiskEntry] {
+        model.entries.filter { ids.contains($0.id) }
     }
 
     private func percent(_ size: Int64, of total: Int64) -> String {

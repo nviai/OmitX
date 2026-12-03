@@ -132,7 +132,7 @@ final class OmitXTests: XCTestCase {
         XCTAssertEqual(ByteFormat.parse("0B"), 0)
         XCTAssertEqual(ByteFormat.parse("12kB"), 12_000)
         XCTAssertEqual(HomebrewModule.parseFreeSize("==> This operation would free approximately 1.2GB of disk space."),
-                       1_200_000_000)
+                       1_288_490_188) // brew prints binary units (GiB)
     }
 
     func testVersionHelpers() {
@@ -428,44 +428,6 @@ final class OmitXTests: XCTestCase {
         XCTAssertFalse(model.suggestions.isEmpty)
     }
 
-    // MARK: Pro gate
-
-    func testLicenseStateUnlockRules() {
-        for state in [LicenseState.active, .trial(daysLeft: 3), .grace(daysLeft: 1)] {
-            XCTAssertTrue(state.unlocksPro, "\(state)")
-        }
-        for state in [LicenseState.none, .expired, .revoked] {
-            XCTAssertFalse(state.unlocksPro, "\(state)")
-        }
-    }
-
-    /// Correct in both build modes: with Pro/ it loads, without it everything stays locked.
-    @MainActor
-    func testProInstallHookMatchesBuildMode() {
-        let bridgeExists = NSClassFromString("OmitXProBootstrap") != nil
-        Pro.installIfAvailable()
-        XCTAssertEqual(Pro.isLinked, bridgeExists,
-                       bridgeExists ? "Pro/ present but failed to load" : "no Pro/ yet something loaded")
-    }
-
-    @MainActor
-    func testProRegistryLocksDownWhenPackageMissing() {
-        // Simulates the community build: without the Pro package everything must stay locked.
-        let chat = Pro.chat, automation = Pro.automation, license = Pro.license, agent = Pro.runAgent
-        defer { Pro.chat = chat; Pro.automation = automation; Pro.license = license; Pro.runAgent = agent }
-
-        Pro.chat = nil; Pro.automation = nil; Pro.license = nil; Pro.runAgent = nil
-        XCTAssertFalse(Pro.isLinked)
-        XCTAssertFalse(Pro.isUnlocked)
-        XCTAssertEqual(Pro.state, .none)
-
-        // The ChatModel shell must work without an engine.
-        let model = ChatModel(state: AppState(), onPropose: { _ in })
-        XCTAssertEqual(model.availability, .unsupportedOS)
-        model.clear()
-    }
-
-
     // MARK: External drives
 
     func testVolumePathHelpers() {
@@ -500,7 +462,7 @@ final class OmitXTests: XCTestCase {
         let old = Date().addingTimeInterval(-7200)
         try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: temp.path)
 
-        let result = await ExternalDriveModule(volumeRoots: [tmp.appendingPathComponent("T7")]).scan()
+        let result = await ExternalDriveModule(volumeRoots: [tmp.appendingPathComponent("T7")], now: Date().addingTimeInterval(7200)).scan()
         XCTAssertEqual(result.items.count, 2)
         let trash = try XCTUnwrap(result.items.first { $0.title == L("Thùng rác") })
         XCTAssertEqual(trash.group, "T7")

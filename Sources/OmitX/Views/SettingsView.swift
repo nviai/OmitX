@@ -69,8 +69,6 @@ struct SettingsView: View {
                 .tabItem { Label("Chung", systemImage: "gearshape") }
             AutomationView()
                 .tabItem { Label("Tự động", systemImage: "clock.arrow.circlepath") }
-            LicenseTab()
-                .tabItem { Label("Bản quyền Pro", systemImage: "key") }
         }
         .frame(width: 600, height: 640)
     }
@@ -126,69 +124,9 @@ struct GeneralSettings: View {
     }
 }
 
-struct LicenseTab: View {
-    var body: some View {
-        Form { LicenseSection() }.formStyle(.grouped)
-    }
-}
-
-/// Pro license status and the release-this-Mac button.
-///
-/// Users must be able to release a Mac themselves: sell the old Mac without releasing it and the
-/// code stays stuck there until an OTP email lets them move it to the new one.
-struct LicenseSection: View {
-    @State private var busy = false
-    @State private var error: String?
-
-    var body: some View {
-        Section("Bản quyền Pro") {
-            LabeledContent("Tình trạng", value: summary)
-            if let info = Pro.info {
-                if !Pro.state.isTrial {
-                    LabeledContent("Mã kích hoạt") {
-                        Text(info.code).font(.callout.monospaced()).textSelection(.enabled)
-                    }
-                }
-                LabeledContent("Kiểm lại trước", value: info.expires.formatted(date: .abbreviated, time: .omitted))
-                LabeledContent("Mã máy", value: info.machineHint)
-                Button("Nhả máy này") {
-                    busy = true
-                    error = nil
-                    Task {
-                        defer { busy = false }
-                        do { try await Pro.license?.deactivate() }
-                        catch { self.error = error.localizedDescription }
-                    }
-                }
-                .disabled(busy)
-                Text("Nhả máy này trước khi bán hoặc cài lại máy, để dùng mã ở máy khác mà không cần mã xác nhận.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            // On a trial or nothing yet: the code must be enterable right here, instead of making
-            // buyers hunt for a locked feature to find the field.
-            if Pro.isLinked, Pro.state != .active {
-                LicenseControls(style: .form)
-            }
-            if let error {
-                Text(error).font(.caption).foregroundStyle(.orange)
-            }
-        }
-    }
-
-    private var summary: String {
-        switch Pro.state {
-        case .none: Pro.isLinked ? L("Chưa kích hoạt") : L("Bản build này không kèm phần Pro.")
-        case .trial(let days): L("Đang dùng thử — còn \(days) ngày")
-        case .active: L("Đã kích hoạt")
-        case .grace(let days): L("Chưa liên lạc được máy chủ — còn dùng được \(days) ngày")
-        case .expired: L("Đã hết hạn")
-        case .revoked: L("Mã này đã bị thu hồi.")
-        }
-    }
-}
-
 /// Picks the UI language (requires relaunching the app).
 struct LanguageSection: View {
+    @Environment(AppState.self) private var state
     @State private var selection: String = AppLanguage.override ?? ""
     @State private var changed = false
 
@@ -210,6 +148,8 @@ struct LanguageSection: View {
                     Text("Khởi động lại OmitX để áp dụng ngôn ngữ mới.").font(.callout)
                     Spacer()
                     Button("Khởi động lại") { AppLanguage.relaunch() }
+                        // Relaunching mid-clean would quit in the middle of the run.
+                        .disabled(state.isCleaning)
                 }
             }
         }
@@ -218,6 +158,8 @@ struct LanguageSection: View {
 
 /// The 🌐 toolbar menu for switching language quickly.
 struct LanguageMenu: View {
+    @Environment(AppState.self) private var state
+
     var body: some View {
         Menu {
             Button("Theo hệ thống") { apply(nil) }
@@ -234,6 +176,8 @@ struct LanguageMenu: View {
             Label("Ngôn ngữ", systemImage: "globe")
         }
         .help("Ngôn ngữ giao diện")
+        // Switching relaunches the app, which would quit in the middle of a clean.
+        .disabled(state.isCleaning)
     }
 
     private func apply(_ code: String?) {
