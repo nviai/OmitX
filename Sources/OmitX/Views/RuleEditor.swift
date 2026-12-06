@@ -130,10 +130,19 @@ struct RuleEditor: View {
                 Section("Chạy thử") {
                     HStack {
                         Button {
-                            Task {
-                                previewing = true
-                                preview = await Pro.automation?.plan(composed, settings: state.settings)
-                                previewing = false
+                            // A rule that fails the guardrails is refused, not previewed —
+                            // the engine would return an empty plan, which reads as "nothing matches".
+                            do {
+                                let checked = try composed.validated()
+                                error = nil
+                                Task {
+                                    previewing = true
+                                    preview = await Engines.automation.plan(checked, settings: state.settings)
+                                    previewing = false
+                                }
+                            } catch {
+                                preview = nil
+                                self.error = error.localizedDescription
                             }
                         } label: {
                             Label("Xem quy tắc này dọn được gì", systemImage: "play.circle")

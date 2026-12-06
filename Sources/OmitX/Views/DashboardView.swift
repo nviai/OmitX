@@ -47,7 +47,16 @@ struct DashboardView: View {
                 .keyboardShortcut("r", modifiers: .command)
             }
             if let v = state.volume {
-                DiskBar(total: v.total, available: v.available, reclaimable: state.grandTotal)
+                DiskBar(total: v.total, available: v.available, reclaimable: state.reclaimable(onVolume: nil))
+            }
+            ForEach(state.externalVolumes) { vol in
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(vol.format.map { "\(vol.name) · \($0)" } ?? vol.name,
+                          systemImage: vol.isRemovable ? "externaldrive" : "internaldrive")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    DiskBar(total: vol.total, available: vol.available, reclaimable: state.reclaimable(onVolume: vol.url.path))
+                }
             }
             HStack(spacing: 24) {
                 stat("Có thể dọn", ByteFormat.string(state.grandTotal), .green)

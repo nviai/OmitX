@@ -93,12 +93,17 @@ struct ProjectModule: CleanModule {
             let activity = Self.lastActivity(project)
             let stale = (activity ?? .distantPast) < staleCutoff
             let rel = f.url.path.replacingOccurrences(of: project.path + "/", with: "")
+            // Unattended rules and Auto chat clean every Safe item whatever the preselection, so artifacts of a
+            // project worked on recently (a dev server or build may be using them) are never Safe.
+            let recent = !stale && f.rule.safety == .safe
+            let note = recent ? [L("Project vừa được sửa gần đây — có thể đang dùng"), f.rule.note].compactMap { $0 }
+                .joined(separator: " · ") : f.rule.note
             return CleanItem(
                 id: "path:" + f.url.standardizedFileURL.path,
                 title: "\(rel)  ·  \(f.rule.kind)",
                 detail: f.url.path.abbreviatingHome,
                 group: project.path.abbreviatingHome,
-                size: size, safety: f.rule.safety, note: f.rule.note,
+                size: size, safety: recent ? .caution : f.rule.safety, note: note,
                 action: .delete(f.url),
                 selectedByDefault: stale && f.rule.safety == .safe,
                 lastModified: activity)
@@ -122,6 +127,7 @@ struct ProjectModule: CleanModule {
 
         let names = Set(entries.map(\.lastPathComponent))
         let exts = Set(entries.map(\.pathExtension).filter { !$0.isEmpty })
+        // A .git folder, or a .git file (worktree / submodule: "gitdir: <path>"), marks a project root.
         let project = names.contains(".git") ? dir : projectRoot
 
         func markerPresent(_ markers: [String]) -> Bool {
@@ -147,11 +153,32 @@ struct ProjectModule: CleanModule {
         }
     }
 
-    /// When the project was last worked on: the mtime of .git/index, or of the newest marker file.
+    /// When the project was last worked on: the mtime of the git index / HEAD, or of the newest marker file.
     static func lastActivity(_ project: URL) -> Date? {
-        let candidates = [".git/index", ".git/HEAD", "package.json", "pubspec.yaml", "build.gradle", "Podfile",
-                          "Cargo.toml", "Package.swift", "pyproject.toml", "pom.xml"]
-        let dates = candidates.compactMap { project.appendingPathComponent($0).modificationDate }
+        let markers = ["package.json", "pubspec.yaml", "build.gradle", "Podfile",
+                       "Cargo.toml", "Package.swift", "pyproject.toml", "pom.xml"]
+        var candidates = markers.map { project.appendingPathComponent($0) }
+        if let git = gitDir(project) {
+            candidates += [git.appendingPathComponent("index"), git.appendingPathComponent("HEAD")]
+        }
+        let dates = candidates.compactMap(\.modificationDate)
         return dates.max() ?? project.modificationDate
+    }
+
+    /// The project's git directory: `.git` itself, or the folder a `.git` file points to
+    /// ("gitdir: <path>", written by `git worktree add` and for submodules; relative paths are relative to the project).
+    static func gitDir(_ project: URL) -> URL? {
+        let dotGit = project.appendingPathComponent(".git")
+        var isDir: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: dotGit.path, isDirectory: &isDir) else { return nil }
+        if isDir.boolValue { return dotGit }
+        guard let handle = try? FileHandle(forReadingFrom: dotGit) else { return nil }
+        defer { try? handle.close() }
+        let text = String(decoding: (try? handle.read(upToCount: 4096)) ?? Data(), as: UTF8.self)
+        guard let line = text.split(whereSeparator: \.isNewline).first, line.hasPrefix("gitdir:") else { return nil }
+        let path = line.dropFirst("gitdir:".count).trimmingCharacters(in: .whitespaces)
+        guard !path.isEmpty else { return nil }
+        return path.hasPrefix("/") ? URL(fileURLWithPath: path).standardizedFileURL
+            : project.appendingPathComponent(path).standardizedFileURL
     }
 }

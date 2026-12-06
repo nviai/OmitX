@@ -22,7 +22,10 @@ struct AIAgentModule: CleanModule {
             PathSpec(home: "Library/Caches/claude-cli-nodejs", "Claude Code · CLI cache", group: claude),
             PathSpec(home: ".claude/cache", "Claude Code · cache", group: claude),
             PathSpec(home: ".claude/paste-cache", "Claude Code · paste-cache", group: claude),
-            PathSpec(home: ".claude/shell-snapshots", "Claude Code · shell-snapshots", group: claude),
+            // Each running session sources its snapshot before every Bash call, and the file is only written at
+            // session start (so its mtime says nothing about liveness): keep unattended runs off it while claude runs.
+            PathSpec(home: ".claude/shell-snapshots", "Claude Code · shell-snapshots", group: claude,
+                     blocking: ["claude"]),
             PathSpec(home: ".claude/debug", "Claude Code · debug logs", group: claude),
             PathSpec(home: ".claude/statsig", "Claude Code · statsig", group: claude),
             PathSpec(home: ".claude/telemetry", "Claude Code · telemetry", group: claude),

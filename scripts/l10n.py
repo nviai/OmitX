@@ -6,7 +6,7 @@
   scripts/l10n.py import [lang...]   Import Localization/translations/<lang>.json into the catalog
   scripts/l10n.py validate <lang>    Check translations/<lang>.json (writes nothing)
   scripts/l10n.py prune              Drop keys the code no longer uses from translations/*.json
-  scripts/l10n.py check              Report missing keys / wrong placeholders per language
+  scripts/l10n.py check              Report missing keys / wrong placeholders per language (whole catalog)
 
 Keys are the Vietnamese strings in the code (sourceLanguage "vi").
 Translation file <lang>.json: {"<key>": "<translation>" | {"one": "...", "other": "..."}}  (dict = CLDR plural).
@@ -21,10 +21,6 @@ CATALOG = os.path.join(ROOT, "Localization", "Localizable.xcstrings")
 SOURCE = os.path.join(ROOT, "Localization", "source.json")
 TRANS_DIR = os.path.join(ROOT, "Localization", "translations")
 LOC_DATA = os.path.join(ROOT, ".build", "locstrings")
-# The paid engine lives in a separate repository. Without it the build cannot see its strings,
-# so extract must NOT prune — otherwise it would delete the Pro translations.
-PRO_SOURCES = os.path.join(ROOT, "Pro", "Sources", "OmitXPro")
-HAS_PRO = os.path.isdir(PRO_SOURCES)
 
 # Target languages — covering all 40 macOS localizations
 # (en_AU/en_GB → en, es_419 → es, fr_CA → fr, zh_HK → zh-Hant via fallback).
@@ -41,20 +37,45 @@ PLURALS = {
     "pt-BR": "one many other", "pt-PT": "one many other",
     "id": "other", "ja": "other", "ko": "other", "ms": "other", "th": "other", "zh-Hans": "other", "zh-Hant": "other",
 }
-SPEC = re.compile(r"%(?:(\d+)\$)?(?:ll|l|h)?([@dDuUxXoOfeEgGcCsSpaA])|%%")
+SPEC = re.compile(r"%(?:(\d+)\$)?[-+#0]*\d*(?:\.\d+)?(?:ll|l|h|q|z)?([@dDiuUxXoOfeEgGcCsSpaA])|%%")
+
+
+def spec_map(s):
+    """{argument index: type} for the placeholders in s, or an error (str).
+
+    Plain specifiers take the next index; %n$ takes n — so "%2$lld … %1$@" reorders safely.
+    Types: "@" object, "d" integer, "f" float, "s" C string, "c" char, "p" pointer."""
+    out, pos, positional, plain, conflict = {}, 0, False, False, None
+    for m in SPEC.finditer(s):
+        if m.group(0) == "%%":
+            continue
+        if m.group(1):
+            positional, idx = True, int(m.group(1))
+        else:
+            plain, pos = True, pos + 1
+            idx = pos
+        c = m.group(2).lower()
+        kind = c if c in "@scp" else ("f" if c in "fega" else "d")
+        if out.get(idx, kind) != kind:
+            conflict = conflict or f"argument {idx} used as both {out[idx]} and {kind}: {s!r}"
+        out[idx] = kind
+    if positional and plain:
+        return f"mixes positional (%n$) and plain specifiers: {s!r}"
+    if conflict:
+        return conflict
+    if out and sorted(out) != list(range(1, len(out) + 1)):
+        return f"positional indices {sorted(out)} skip an argument: {s!r}"
+    return out
 
 
 def specifiers(s):
     """Placeholder types in argument order (supports %1$@)."""
-    out, pos = {}, 0
-    for m in SPEC.finditer(s):
-        if m.group(0) == "%%":
-            continue
-        pos += 1
-        idx = int(m.group(1)) if m.group(1) else pos
-        kind = m.group(2).lower().replace("u", "d").replace("i", "d")
-        out[idx] = "@" if kind == "@" else ("f" if kind in "feg" else "d")
-    return [out[k] for k in sorted(out)]
+    m = spec_map(s)
+    return [] if isinstance(m, str) else [m[k] for k in sorted(m)]
+
+
+def _fmt(m):
+    return "[" + ", ".join(f"{k}:{t}" for k, t in sorted(m.items())) + "]"
 
 
 def load_catalog():
@@ -75,8 +96,6 @@ def extract():
     os.makedirs(LOC_DATA, exist_ok=True)
     # Force a full recompile so the compiler emits .stringsdata for every file
     sources = glob.glob(os.path.join(ROOT, "Sources", "**", "*.swift"), recursive=True)
-    if HAS_PRO:
-        sources += glob.glob(os.path.join(PRO_SOURCES, "**", "*.swift"), recursive=True)
     for src in sources:
         os.utime(src)
     subprocess.run(["swift", "build", "-Xswiftc", "-emit-localized-strings",
@@ -95,10 +114,6 @@ def extract():
     strings = cat["strings"]
     added = [k for k in keys if k not in strings]
     removed = [k for k in strings if k not in keys]
-    if not HAS_PRO and removed:
-        # The community build cannot see Pro strings — keep them rather than delete by mistake.
-        print(f"⚠︎ No Pro/ — keeping {len(removed)} keys not seen in this build.")
-        removed = []
     for k in added:
         strings[k] = {}
     for k in removed:
@@ -107,8 +122,7 @@ def extract():
         strings[k]["comment"] = "; ".join(sorted(set(locs))[:3])
         strings[k].pop("extractionState", None)
     save_catalog(cat)
-    print(f"{len(strings)} keys  (+{len(added)} new, -{len(removed)} removed)"
-          + ("" if HAS_PRO else "  [no Pro/]"))
+    print(f"{len(strings)} keys  (+{len(added)} new, -{len(removed)} removed)")
 
 
 def export():
@@ -131,8 +145,14 @@ def export():
 
 
 def validate(key, value):
-    """Returns an error (str) or None."""
-    want = sorted(specifiers(key))
+    """Returns an error (str) or None.
+
+    Placeholders must match the key argument by argument — same type at the same index — so a
+    translation that swaps "%@ … %lld" into "%lld … %@" is rejected (it would crash at runtime).
+    Reordering is allowed with positional specifiers: "%2$lld … %1$@"."""
+    want = spec_map(key)
+    if isinstance(want, str):
+        return f"key: {want}"
     values = value.values() if isinstance(value, dict) else [value]
     if isinstance(value, dict):
         bad = set(value) - PLURAL_CATEGORIES
@@ -141,10 +161,12 @@ def validate(key, value):
     for v in values:
         if not isinstance(v, str) or not v.strip():
             return "empty"
-        got = sorted(specifiers(v))
+        got = spec_map(v)
+        if isinstance(got, str):
+            return got
         # The plural "one" form may omit the number (e.g. "One item")
-        if got != want and not (isinstance(value, dict) and got == [] and want == ["d"]):
-            return f"placeholder {got} ≠ {want}: {v!r}"
+        if got != want and not (isinstance(value, dict) and got == {} and want == {1: "d"}):
+            return f"placeholder {_fmt(got)} ≠ {_fmt(want)}: {v!r}"
     return None
 
 
@@ -220,15 +242,44 @@ def prune():
         print(f"{os.path.basename(path):12s} -{len(stale)}")
 
 
+def catalog_value(loc):
+    """A catalog localization as a translation value: str, {plural category: str}, or None if unusable."""
+    if "stringUnit" in loc:
+        return loc["stringUnit"].get("value")
+    plural = loc.get("variations", {}).get("plural")
+    if plural is not None:
+        return {c: (u.get("stringUnit") or {}).get("value") for c, u in plural.items()}
+    return None
+
+
 def check():
+    """Every key must have every language, and every localization must pass validate()."""
     cat = load_catalog()
     total = len(cat["strings"])
     bad = False
     for lang in LANGUAGES:
-        missing = [k for k, v in cat["strings"].items() if lang not in v.get("localizations", {})]
-        status = "✓" if not missing else f"missing {len(missing)}"
-        bad |= bool(missing)
-        print(f"{lang:8s} {total - len(missing)}/{total} {status}")
+        allowed = set(PLURALS.get(lang, "one other").split())
+        missing, wrong = [], []
+        for k, v in cat["strings"].items():
+            loc = v.get("localizations", {}).get(lang)
+            if loc is None:
+                missing.append(k)
+                continue
+            value = catalog_value(loc)
+            err = "unsupported localization shape" if value is None else validate(k, value)
+            if not err and isinstance(value, dict) and not set(value) <= allowed:
+                err = f"plural category {sorted(set(value) - allowed)} is not used in {lang}"
+            if err:
+                wrong.append(f"{k!r}: {err}")
+        for e in wrong:
+            print(f"  [{lang}] {e}")
+        problems = []
+        if missing:
+            problems.append(f"missing {len(missing)}")
+        if wrong:
+            problems.append(f"{len(wrong)} invalid")
+        bad |= bool(problems)
+        print(f"{lang:8s} {total - len(missing)}/{total} {', '.join(problems) or '✓'}")
     sys.exit(1 if bad else 0)
 
 

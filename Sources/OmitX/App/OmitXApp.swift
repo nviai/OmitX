@@ -11,13 +11,7 @@ enum Main {
         }
         // `OmitX --agent`: background agent that watches free space and runs automation rules.
         if CommandLine.arguments.contains("--agent") {
-            MainActor.assumeIsolated { Pro.installIfAvailable(); Pro.runAgent?() }
-            return
-        }
-        // `OmitX --license <command>`: exercise the licensing flow from a terminal (see LicenseCLI).
-        if let i = CommandLine.arguments.firstIndex(of: "--license") {
-            let rest = Array(CommandLine.arguments[(i + 1)...])
-            MainActor.assumeIsolated { LicenseCLI.run(rest) }
+            MainActor.assumeIsolated { AgentMain.run() }
             return
         }
         // The screenshot tooling below exists for documentation and the website, so it is left out
@@ -31,7 +25,7 @@ enum Main {
             return
         }
         // `OmitX --window-shot out.png <target>`: open a real window and capture it; deletes nothing.
-        //   target: dashboard | settings[:license|automation] | uninstaller[:App name] | analyzer[:/some/path] | <moduleID>
+        //   target: dashboard | settings[:automation] | uninstaller[:App name] | analyzer[:/some/path] | <moduleID>
         //   env: SHOT_APPEARANCE=light|dark, SHOT_DELAY=<s>, SHOT_SIZE=<w>x<h>,
         //        SHOT_CHAT="<prompt>" (sends a real prompt in Propose mode — preselects, never deletes)
         if let i = CommandLine.arguments.firstIndex(of: "--window-shot"), i + 1 < CommandLine.arguments.count {
@@ -59,7 +53,6 @@ enum WindowShot {
     static func run(out: String, target: String) {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
-        Pro.installIfAvailable()
         let state = AppState()
         let parts = target.split(separator: ":", maxSplits: 1).map(String.init)
         let selection: SidebarItem
@@ -89,10 +82,8 @@ enum WindowShot {
         default: break
         }
         // Settings is a separate scene, unreachable through ContentView — build it directly to capture it.
-        // `settings:license` builds the license tab alone, because TabView always opens the first tab.
+        // `settings:automation` builds that tab alone, because TabView always opens the first tab.
         switch parts[0] {
-        case "settings" where parts.count > 1 && parts[1] == "license":
-            window.contentView = NSHostingView(rootView: LicenseTab())
         case "settings" where parts.count > 1 && parts[1] == "automation":
             window.contentView = NSHostingView(rootView: AutomationView().environment(state))
         case "settings":
@@ -129,12 +120,11 @@ struct OmitXApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var state = AppState()
 
-    init() { MainActor.assumeIsolated { Pro.installIfAvailable() } }
-
     var body: some Scene {
         WindowGroup("OmitX") {
             ContentView()
                 .environment(state)
+                .onAppear { delegate.state = state }
         }
         .defaultSize(width: 1280, height: 820)
         .commands {
@@ -152,12 +142,26 @@ struct OmitXApp: App {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Set by the main window so quitting can wait for a clean in progress.
+    weak var state: AppState?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Show the Dock icon and menu even when running the bare binary (swift run).
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    /// Quitting mid-clean (⌘Q, closing the last window) would stop between items or halfway through
+    /// one (an AVD folder without its .ini, a running admin rm), so quit only once the clean has finished.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let state, state.isCleaning else { return .terminateNow }
+        Task { @MainActor in
+            while state.isCleaning { try? await Task.sleep(for: .milliseconds(200)) }
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
 }
 
 /// Prints a scan report to the terminal — for quick checks; deletes nothing.
@@ -225,7 +229,6 @@ enum Snapshot {
     static func run(out: String, target: String) {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
-        Pro.installIfAvailable()
         let state = AppState()
         Task {
             if target == "dashboard" { await state.scanAll() } else { await state.scan(target) }
@@ -235,7 +238,7 @@ enum Snapshot {
             let items = Array(state.items(target == "dashboard" ? firstWithItems : target).prefix(14))
             let content = VStack(alignment: .leading, spacing: 14) {
                 if let v = state.volume {
-                    DiskBar(total: v.total, available: v.available, reclaimable: state.grandTotal)
+                    DiskBar(total: v.total, available: v.available, reclaimable: state.reclaimable(onVolume: nil))
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 14)], spacing: 14) {
                     ForEach(modules, id: \.id) { m in ModuleCard(module: m) {} }

@@ -3,21 +3,26 @@ import Observation
 
 /// UI state of the assistant panel.
 ///
-/// Contains no language-model logic — that lives in `Pro.chat`, which only exists in Pro builds.
+/// Contains no language-model logic — that lives in `Engines.chat`.
 @MainActor
 @Observable
 final class ChatModel {
     var messages: [ChatMessage] = []
     var input = ""
     var isResponding = false
+    /// This panel's mode. The saved value is only the default for panels opened later; changing it
+    /// here never changes the mode of a panel already open in another window.
     var mode: ChatMode {
         didSet {
-            Pro.chat?.setMode(mode)
+            engine.setMode(mode)
             UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey)
         }
     }
 
     static let modeKey = "chatMode"
+
+    /// This panel's own session of `Engines.chat` — see `ChatEngine.makeSession()`.
+    private let engine: any ChatEngine
 
     /// The open conversation. Saved by id so continuing it does not create a duplicate in the history.
     private(set) var conversationID = UUID()
@@ -28,12 +33,12 @@ final class ChatModel {
 
     init(state: AppState, onPropose: @escaping ([CleanItem]) -> Void) {
         mode = ChatMode(rawValue: UserDefaults.standard.string(forKey: Self.modeKey) ?? "") ?? .propose
-        Pro.chat?.bind(state: state, onPropose: onPropose)
-        Pro.chat?.setMode(mode)
+        engine = Engines.chat.makeSession()
+        engine.bind(state: state, onPropose: onPropose)
+        engine.setMode(mode)
     }
 
-    /// Without the Pro package, report it as an unsupported OS.
-    var availability: ChatAvailability { Pro.chat?.availability ?? .unsupportedOS }
+    var availability: ChatAvailability { engine.availability }
 
     var suggestions: [String] {
         [L("Còn bao nhiêu dung lượng trống?"),
@@ -41,7 +46,7 @@ final class ChatModel {
          L("Tìm project không đụng tới quá 90 ngày")]
     }
 
-    func refreshAvailability() { Pro.chat?.refreshAvailability() }
+    func refreshAvailability() { engine.refreshAvailability() }
 
     /// Starts a new conversation; the previous one is already in the history.
     func clear() {
@@ -49,7 +54,7 @@ final class ChatModel {
         conversationID = UUID()
         messages.removeAll()
         reopened = false
-        Pro.chat?.reset()
+        engine.reset()
     }
 
     // MARK: History
@@ -62,7 +67,7 @@ final class ChatModel {
         persist()
         conversationID = conversation.id
         messages = conversation.messages
-        reopened = !(Pro.chat?.restore(conversation.messages) ?? false)
+        reopened = !engine.restore(conversation.messages)
     }
 
     func clearHistory() {
@@ -86,10 +91,6 @@ final class ChatModel {
         guard !isResponding else { return }
         reopened = false
         messages.append(ChatMessage(role: .user, text: text))
-        guard let engine = Pro.chat else {
-            messages.append(ChatMessage(role: .error, text: ChatAvailability.unsupportedOS.message))
-            return
-        }
         isResponding = true
         defer { isResponding = false }
         do {

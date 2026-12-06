@@ -9,7 +9,8 @@ enum CleanEngine {
     /// The fixed module list — a single source of truth so the app and CLI cannot drift apart.
     static func cleanModules() -> [any CleanModule] {
         [XcodeModule(), SimulatorModule(), AndroidModule(), FlutterModule(), JavaScriptModule(), PythonModule(),
-         LanguagesModule(), DockerModule(), HomebrewModule(), IDEModule(), AIAgentModule(), TempModule(), SystemModule()]
+         LanguagesModule(), DockerModule(), HomebrewModule(), IDEModule(), AIAgentModule(), TempModule(), SystemModule(),
+         ExternalDriveModule()]
     }
 
     static func projectModule(_ settings: EngineSettings) -> ProjectModule {
@@ -57,13 +58,28 @@ enum CleanEngine {
 
     /// Turns a query into concrete items: filter by the conditions, drop nested items,
     /// sort by size descending, then cut to `limit`.
+    ///
+    /// Before filtering, copies of the same item reported by several modules are merged and every item takes on
+    /// the strictest rating and the blocking processes of anything at or inside its path (from any scanned module),
+    /// so the result never depends on which module reported a path first and is never less protective than
+    /// the most cautious copy.
     static func resolve(_ query: CleanQuery, in results: [String: ScanResult],
                         running: Set<String> = []) -> [CleanItem] {
-        var seen = Set<String>()
-        let candidates = results
-            .filter { query.modules.isEmpty || query.modules.contains($0.key) }
-            .flatMap(\.value.items)
-            .filter { seen.insert($0.id).inserted && query.matches($0, running: running) }
+        // A fixed module order: the dictionary's order changes on every launch.
+        let ordered = results.sorted { $0.key < $1.key }
+        let pool = ordered.filter { query.modules.isEmpty || query.modules.contains($0.key) }.flatMap(\.value.items)
+        // A group filter matches when any copy of the item is in one of the groups.
+        var groupsByID: [String: [String]] = [:]
+        for item in pool { groupsByID[item.id, default: []].append(item.group) }
+        var ungrouped = query
+        ungrouped.groups = []
+        let candidates = CleanItem.hardened(pool, context: ordered.flatMap(\.value.items)).filter { item in
+            guard ungrouped.matches(item, running: running) else { return false }
+            guard !query.groups.isEmpty else { return true }
+            return (groupsByID[item.id] ?? [item.group]).contains { g in
+                query.groups.contains { $0.caseInsensitiveCompare(g) == .orderedSame }
+            }
+        }
         let deduped = CleanItem.removeNested(candidates).sorted { $0.size > $1.size }
         if let limit = query.limit, limit < deduped.count { return Array(deduped.prefix(limit)) }
         return deduped

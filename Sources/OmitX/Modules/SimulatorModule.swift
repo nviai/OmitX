@@ -85,9 +85,11 @@ struct SimulatorModule: CleanModule {
                 group: dev.available ? L("Thiết bị Simulator") : L("Simulator không khả dụng"),
                 command: ShellCommand(executable: "xcrun", arguments: ["simctl", "delete", dev.udid]),
                 size: size,
-                safety: dev.available ? .caution : .safe,
+                // Unavailable is often temporary (another Xcode selected, runtime image not mounted yet),
+                // and `simctl delete` destroys the apps and data inside: never Safe.
+                safety: .caution,
                 note: dev.available ? L("Mất app + dữ liệu đã cài trong simulator này (\(dev.state))")
-                                    : L("Runtime đã bị gỡ — simulator này không dùng được nữa"),
+                                    : L("Không dùng được với Xcode/runtime hiện tại (runtime đã gỡ, hoặc đang chọn Xcode khác) — xoá sẽ mất app + dữ liệu trong đó"),
                 detail: dev.udid)
             item.lastModified = dev.dir.modificationDate
             return item

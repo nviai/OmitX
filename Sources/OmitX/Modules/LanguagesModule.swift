@@ -41,7 +41,10 @@ struct LanguagesModule: CleanModule {
         // JVM
         let jvm = "Java / JVM"
         specs += [
-            PathSpec(home: ".m2/repository", "Maven local repository", group: jvm, note: L("mvn sẽ tải lại dependency")),
+            // Not only a download cache: `mvn install` puts local artifacts here that exist nowhere else
+            PathSpec(home: ".m2/repository", "Maven local repository", group: jvm, safety: .caution,
+                     note: L("mvn sẽ tải lại dependency từ repo remote, nhưng artifact cài bằng `mvn install` sẽ mất"),
+                     selected: false),
             PathSpec(home: ".m2/wrapper/dists", "Maven wrapper dists", group: jvm),
             PathSpec(home: ".sdkman/archives", "SDKMAN archives", group: jvm),
             PathSpec(home: ".sdkman/tmp", "SDKMAN tmp", group: jvm),

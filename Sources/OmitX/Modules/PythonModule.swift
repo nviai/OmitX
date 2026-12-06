@@ -68,7 +68,8 @@ struct PythonModule: CleanModule {
             let conda = base.appendingPathComponent("bin/conda")
             guard FileManager.default.isExecutableFile(atPath: conda.path) else { continue }
             let pkgs = base.appendingPathComponent("pkgs")
-            let size = await Task.detached { DiskUsage.size(of: pkgs) }.value
+            // Not the whole pkgs/: packages linked into base or an env stay, so they are not reclaimable
+            let size = await Task.detached { Self.condaReclaimable(pkgs: pkgs) }.value
             if size > 0 {
                 items.append(ScanKit.commandItem(
                     id: "cmd:conda-clean:\(base.path)", title: "conda clean --all (\(base.lastPathComponent))",
@@ -83,6 +84,34 @@ struct PythonModule: CleanModule {
             items += await ScanKit.measure(envSpecs)
         }
         return ScanResult(items: items, notes: [L("Thư mục .venv / __pycache__ trong từng project nằm ở mục \"Project\".")])
+    }
+
+    /// Estimates what `conda clean --all` frees in pkgs/: tarballs, the index cache, and extracted packages
+    /// no environment uses. Like conda, a package is in use when any of its files has more than one
+    /// hard link (it is linked into base or an env).
+    static func condaReclaimable(pkgs: URL) -> Int64 {
+        var paths: [String] = []
+        for child in pkgs.children() where !DiskUsage.isSymlink(child.path) {
+            let name = child.lastPathComponent
+            if child.isDirectory {
+                let isPackage = child.appendingPathComponent("info").isDirectory
+                if name == "cache" || (isPackage && !hasLinkedFile(child)) { paths.append(child.path) }
+            } else if name.hasSuffix(".conda") || name.hasSuffix(".tar.bz2") {
+                paths.append(child.path)
+            }
+        }
+        return DiskUsage.size(ofPaths: paths)
+    }
+
+    /// Whether any regular file under `dir` has another hard link.
+    static func hasLinkedFile(_ dir: URL) -> Bool {
+        guard let walker = FileManager.default.enumerator(atPath: dir.path) else { return false }
+        var st = stat()
+        while let rel = walker.nextObject() as? String {
+            let path = dir.path + "/" + rel
+            if lstat(path, &st) == 0, (st.st_mode & S_IFMT) == S_IFREG, st.st_nlink > 1 { return true }
+        }
+        return false
     }
 
     static func condaBases() -> [URL] {

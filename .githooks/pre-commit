@@ -2,16 +2,50 @@
 # Keep the private repositories nested in this folder (Pro/, omitx-backend/) out of the public one.
 # .gitignore already skips them; this catches a forced add (git add -f) or an edited .gitignore.
 # Enable with: git config core.hooksPath .githooks
-leaked=$(git diff --cached --name-only | grep -E '^(Pro|omitx-backend)/' || true)
+#
+# Pro/ and omitx-backend/ have their own .git, so `git add` stages them as a gitlink whose path is
+# exactly "Pro" / "omitx-backend" (no trailing slash) — match both that and files under them.
+# Anchored at the root: Sources/OmitX/Pro/ is public code.
+leaked=$(git diff --cached --name-only --diff-filter=d | grep -E '^(Pro|omitx-backend)(/|$)' || true)
 if [ -n "$leaked" ]; then
     echo "✖ About to commit private code into the public repository:"
     echo "$leaked" | sed 's/^/    /'
     echo "  Pro/ and omitx-backend/ have their own git repositories."
-    echo "  Unstage them with: git restore --staged Pro/ omitx-backend/"
+    echo "  Unstage them with: git restore --staged Pro omitx-backend"
     exit 1
 fi
-# Signing keys must never land in any repository
-if git diff --cached -U0 | grep -qE "BEGIN (OPENSSH |EC |RSA )?PRIVATE KEY"; then
+
+# Environment files hold the backend secrets (OMITX_SIGNING_KEY, OMITX_SERVER_SECRET, SMTP password…).
+# Templates (.env.example / .env.sample / .env.template) are fine.
+envfiles=$(git diff --cached --name-only --diff-filter=d \
+    | grep -E '(^|/)\.env($|\.)' | grep -vE '\.env\.(example|sample|template)$' || true)
+if [ -n "$envfiles" ]; then
+    echo "✖ About to commit an environment file (may contain secrets):"
+    echo "$envfiles" | sed 's/^/    /'
+    exit 1
+fi
+
+# Signing keys must never land in any repository.
+# Only lines this commit adds are checked (not context, not removals).
+added=$(git diff --cached -U0 --diff-filter=d --no-color | grep -E '^\+' | grep -vE '^\+\+\+ ' || true)
+if echo "$added" | grep -qE "BEGIN (OPENSSH |EC |RSA |ENCRYPTED )?PRIVATE KEY"; then
     echo "✖ A private key was found in the staged changes."
+    exit 1
+fi
+# The license signing key (OMITX_SIGNING_KEY) is a raw Ed25519 seed: 64 hex characters, no PEM header.
+# A bare 64-hex string is too common to block (SHA-256 digests, the public verification keys in
+# LicenseToken.swift), so only flag it next to a private-key name: OMITX_SIGNING_KEY=…, signing_key_hex = "…",
+# Ed25519PrivateKey.from_private_bytes(bytes.fromhex("…")), Curve25519.Signing.PrivateKey(… "…").
+# Public keys ("PublicKey", "devPublicHex") never match.
+if echo "$added" | grep -qiE '(signing|private|secret)[_.-]?key.{0,80}(^|[^0-9a-f])[0-9a-f]{64}([^0-9a-f]|$)'; then
+    echo "✖ What looks like a raw signing key (64 hex characters after a signing/private/secret key name)"
+    echo "  was found in the staged changes:"
+    echo "$added" | grep -iE '(signing|private|secret)[_.-]?key.{0,80}(^|[^0-9a-f])[0-9a-f]{64}([^0-9a-f]|$)' \
+        | sed -E 's/[0-9a-fA-F]{64}/<64-hex redacted>/g; s/^/    /' | cut -c1-200
+    exit 1
+fi
+# The server secret (secrets.token_urlsafe(48) → 64 URL-safe characters).
+if echo "$added" | grep -qE 'OMITX_SERVER_SECRET[^A-Za-z0-9_]{1,6}[A-Za-z0-9_-]{40,}'; then
+    echo "✖ A value for OMITX_SERVER_SECRET was found in the staged changes."
     exit 1
 fi

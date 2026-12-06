@@ -122,7 +122,7 @@ struct LogView: View {
                                         .lineLimit(2)
                                 }
                                 Spacer()
-                                SizeText(bytes: o.freed)
+                                SizeText(bytes: o.freed + o.movedToTrash)
                             }
                         }
                     } header: {

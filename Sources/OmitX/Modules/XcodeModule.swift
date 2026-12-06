@@ -23,15 +23,16 @@ struct XcodeModule: CleanModule {
             return name
         })
 
-        // Device Support — keep the newest per platform
+        // Device Support — keep the newest OS version per platform (one folder per device model since Xcode 14).
+        // Kept folders are Caution, not just unselected: unattended cleans take every Safe item.
         for platform in ["iOS", "watchOS", "tvOS", "visionOS", "macOS"] {
             let dir = dev.appendingPathComponent("\(platform) DeviceSupport")
-            let children = dir.children(includeHidden: false).sorted { ScanKit.versionLess(versionKey($0), versionKey($1)) }
-            let newest = children.last
-            for child in children {
-                let isNewest = child == newest
+            let children = dir.children(includeHidden: false)
+            let newest = Self.newestDeviceSupport(children)
+            for child in children.sorted(by: { ScanKit.versionLess(Self.versionKey($0), Self.versionKey($1)) }) {
+                let isNewest = newest.contains(child)
                 specs.append(PathSpec(child, child.lastPathComponent, group: "\(platform) DeviceSupport",
-                                      safety: .safe,
+                                      safety: isNewest ? .caution : .safe,
                                       note: isNewest ? L("Bản mới nhất — Xcode sẽ tạo lại khi cắm thiết bị") : L("Tự tạo lại khi cắm thiết bị chạy phiên bản này"),
                                       selected: !isNewest, blocking: xcode))
             }
@@ -77,8 +78,15 @@ struct XcodeModule: CleanModule {
         return ScanResult(items: await ScanKit.measure(specs), notes: notes)
     }
 
+    /// Every folder at the newest OS version ("iPhone14,5 18.6.2 (22G100)" and "iPad13,1 18.6.2 (22G100)" both).
+    static func newestDeviceSupport(_ dirs: [URL]) -> Set<URL> {
+        let sorted = dirs.sorted { ScanKit.versionLess(versionKey($0), versionKey($1)) }
+        guard let newestKey = sorted.last.map(versionKey) else { return [] }
+        return Set(dirs.filter { versionKey($0) == newestKey })
+    }
+
     /// "iPhone14,5 18.6.2 (22G100)" → "18.6.2" for version comparison.
-    private func versionKey(_ url: URL) -> String {
+    static func versionKey(_ url: URL) -> String {
         let name = url.lastPathComponent
         let tokens = name.split(separator: " ")
         return tokens.first(where: { $0.first?.isNumber == true && $0.contains(".") }).map(String.init) ?? name

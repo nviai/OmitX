@@ -49,17 +49,24 @@ struct PathSpec: Sendable {
 }
 
 enum ScanKit {
-    /// Measures sizes in parallel, dropping missing / empty items.
+    /// Measures sizes in parallel, dropping missing / empty items and paths the cleaner would refuse on disk
+    /// (a symlinked container, a symlink on the way into another volume, a volume no longer mounted).
     static func measure(_ specs: [PathSpec], minSize: Int64 = 64 * 1024) async -> [CleanItem] {
-        let existing = specs.filter { $0.url.exists }
+        let existing = specs.filter {
+            $0.url.exists && (try? Cleaner.validateOnDisk($0.url, container: $0.contentsOnly)) != nil
+        }
         let items: [CleanItem?] = await concurrentMap(existing) { spec in
-            let size: Int64
+            let measured: (size: Int64, newest: Date?)
+            var touched = spec.url.modificationDate
             if spec.contentsOnly {
-                size = DiskUsage.size(ofPaths: spec.url.children().map(\.path))
+                measured = DiskUsage.measure(ofPaths: spec.url.children().map(\.path))
             } else {
-                size = DiskUsage.size(of: spec.url)
+                measured = DiskUsage.measure(ofPaths: [spec.url.path])
             }
+            let size = measured.size
             guard size >= minSize else { return nil }
+            // Newest write anywhere inside, not just the top folder's own mtime
+            if let newest = measured.newest { touched = max(touched ?? newest, newest) }
             let action: CleanAction
             if let pre = spec.preCommand {
                 action = .commandThenDelete(pre, spec.url)
@@ -76,7 +83,7 @@ enum ScanKit {
                 note: spec.note,
                 action: action,
                 selectedByDefault: spec.selected,
-                lastModified: spec.url.modificationDate,
+                lastModified: touched,
                 blockingProcesses: spec.blocking)
         }
         return items.compactMap { $0 }

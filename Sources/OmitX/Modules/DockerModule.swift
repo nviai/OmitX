@@ -13,7 +13,9 @@ struct DockerModule: CleanModule {
         if Shell.has("docker") {
             let r = try? await Shell.runAsync("docker", ["system", "df", "--format", "{{json .}}"], timeout: 30)
             if let r, r.ok {
-                items += parseDockerDF(r.stdout, tool: "docker")
+                let version = (try? await Shell.runAsync("docker", ["--version"], timeout: 10))?.stdout
+                items += parseDockerDF(r.stdout, tool: "docker",
+                                       volumePrune: Self.volumePruneArgs(tool: "docker", versionOutput: version))
                 if items.isEmpty { notes.append(L("Docker không có gì để dọn.")) }
             } else {
                 notes.append(L("Docker daemon chưa chạy (Docker Desktop / OrbStack / Colima). Mở lên rồi quét lại."))
@@ -24,7 +26,7 @@ struct DockerModule: CleanModule {
 
         if Shell.has("podman") {
             if let r = try? await Shell.runAsync("podman", ["system", "df", "--format", "{{json .}}"], timeout: 30), r.ok {
-                items += parseDockerDF(r.stdout, tool: "podman")
+                items += parseDockerDF(r.stdout, tool: "podman", volumePrune: Self.volumePruneArgs(tool: "podman", versionOutput: nil))
             }
         }
 
@@ -46,8 +48,22 @@ struct DockerModule: CleanModule {
         return ScanResult(items: items, notes: notes)
     }
 
+    /// `volume prune` args that remove every unused volume. `-a/--all` exists only in Docker CLI 23+
+    /// (where prune without it keeps named volumes); Podman and older Docker have no such flag and
+    /// already prune all unused volumes. `versionOutput` is `docker --version`.
+    static func volumePruneArgs(tool: String, versionOutput: String?) -> [String] {
+        let plain = ["volume", "prune", "-f"]
+        guard tool == "docker" else { return plain }
+        guard let out = versionOutput?.lowercased() else { return ["volume", "prune", "-a", "-f"] }
+        // `docker` may be Podman's compatibility shim ("podman version 5.2.0")
+        if out.contains("podman") { return plain }
+        let token = out.split(whereSeparator: { $0 == " " || $0 == "," }).first { $0.first?.isNumber == true }
+        guard let major = token.flatMap({ Int($0.prefix { $0.isNumber }) }) else { return ["volume", "prune", "-a", "-f"] }
+        return major >= 23 ? ["volume", "prune", "-a", "-f"] : plain
+    }
+
     /// One line each: {"Type":"Images","Reclaimable":"1.2GB (45%)",…}
-    private func parseDockerDF(_ output: String, tool: String) -> [CleanItem] {
+    private func parseDockerDF(_ output: String, tool: String, volumePrune: [String]) -> [CleanItem] {
         var items: [CleanItem] = []
         let group = tool == "docker" ? "Docker" : "Podman"
         for line in output.split(separator: "\n") {
@@ -66,7 +82,7 @@ struct DockerModule: CleanModule {
                 (L("Container đã dừng"), ["container", "prune", "-f"], .caution,
                  L("Xoá container đã stop (dữ liệu trong container, không phải volume, sẽ mất)"))
             case "Local Volumes":
-                (L("Volume không dùng"), ["volume", "prune", "-a", "-f"], .danger,
+                (L("Volume không dùng"), volumePrune, .danger,
                  L("CẨN THẬN: volume có thể chứa dữ liệu database. Chỉ xoá volume không gắn container nào."))
             case "Build Cache":
                 ("Build cache", ["builder", "prune", "-a", "-f"], .safe,

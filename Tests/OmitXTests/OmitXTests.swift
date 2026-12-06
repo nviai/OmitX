@@ -132,7 +132,7 @@ final class OmitXTests: XCTestCase {
         XCTAssertEqual(ByteFormat.parse("0B"), 0)
         XCTAssertEqual(ByteFormat.parse("12kB"), 12_000)
         XCTAssertEqual(HomebrewModule.parseFreeSize("==> This operation would free approximately 1.2GB of disk space."),
-                       1_200_000_000)
+                       1_288_490_188) // brew prints binary units (GiB)
     }
 
     func testVersionHelpers() {
@@ -428,41 +428,63 @@ final class OmitXTests: XCTestCase {
         XCTAssertFalse(model.suggestions.isEmpty)
     }
 
-    // MARK: Pro gate
+    // MARK: External drives
 
-    func testLicenseStateUnlockRules() {
-        for state in [LicenseState.active, .trial(daysLeft: 3), .grace(daysLeft: 1)] {
-            XCTAssertTrue(state.unlocksPro, "\(state)")
+    func testVolumePathHelpers() {
+        XCTAssertTrue(Volumes.isMountPointPath("/Volumes/T7"))
+        XCTAssertFalse(Volumes.isMountPointPath("/Volumes"))
+        XCTAssertFalse(Volumes.isMountPointPath("/Volumes/T7/a"))
+        XCTAssertEqual(Volumes.mountPoint(of: "/Volumes/T7/a/b"), "/Volumes/T7")
+        XCTAssertNil(Volumes.mountPoint(of: NSHomeDirectory() + "/a"))
+    }
+
+    func testVolumeGuards() {
+        for p in ["/Volumes", "/Volumes/T7", "/Volumes/T7/.Trashes", "/Volumes/T7/.Spotlight-V100",
+                  "/Volumes/T7/.Spotlight-V100/Store-V2", "/Volumes/T7/.fseventsd/0001", "/Volumes/T7/System/Library",
+                  "/Volumes/T7/Users", "/Volumes/T7/Backups.backupdb/Mac"] {
+            XCTAssertThrowsError(try Cleaner.validate(URL(fileURLWithPath: p)), p)
         }
-        for state in [LicenseState.none, .expired, .revoked] {
-            XCTAssertFalse(state.unlocksPro, "\(state)")
+        for p in ["/Volumes/T7/.Trashes/501/old.mov", "/Volumes/T7/work/app/node_modules", "/Volumes/T7/Users/me/x"] {
+            XCTAssertNoThrow(try Cleaner.validate(URL(fileURLWithPath: p)), p)
         }
+        for p in ["/Volumes", "/Volumes/T7"] {
+            XCTAssertThrowsError(try Cleaner.validateContainer(URL(fileURLWithPath: p)), p)
+        }
+        XCTAssertNoThrow(try Cleaner.validateContainer(URL(fileURLWithPath: "/Volumes/T7/.Trashes/501")))
     }
 
-    /// Correct in both build modes: with Pro/ it loads, without it everything stays locked.
-    @MainActor
-    func testProInstallHookMatchesBuildMode() {
-        let bridgeExists = NSClassFromString("OmitXProBootstrap") != nil
-        Pro.installIfAvailable()
-        XCTAssertEqual(Pro.isLinked, bridgeExists,
-                       bridgeExists ? "Pro/ present but failed to load" : "no Pro/ yet something loaded")
+    func testExternalDriveModuleFindsTrashAndTemp() async throws {
+        let uid = getuid()
+        _ = try write("T7/.Trashes/\(uid)/movie.mov", bytes: 200_000)
+        _ = try write("T7/.TemporaryItems/folders.\(uid)/x.tmp", bytes: 200_000)
+        _ = try write("T7/Photos/keep.jpg", bytes: 200_000)
+        let temp = tmp.appendingPathComponent("T7/.TemporaryItems/folders.\(uid)")
+        let old = Date().addingTimeInterval(-7200)
+        try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: temp.path)
+
+        let result = await ExternalDriveModule(volumeRoots: [tmp.appendingPathComponent("T7")], now: Date().addingTimeInterval(7200)).scan()
+        XCTAssertEqual(result.items.count, 2)
+        let trash = try XCTUnwrap(result.items.first { $0.title == L("Thùng rác") })
+        XCTAssertEqual(trash.group, "T7")
+        XCTAssertFalse(trash.selectedByDefault)
+        XCTAssertEqual(trash.action, .deleteContents(tmp.appendingPathComponent("T7/.Trashes/\(uid)")))
+        let tempItem = try XCTUnwrap(result.items.first { $0.title != L("Thùng rác") })
+        XCTAssertTrue(tempItem.selectedByDefault)
+        XCTAssertFalse(result.items.contains { $0.detail?.contains("Photos") == true })
     }
 
-    @MainActor
-    func testProRegistryLocksDownWhenPackageMissing() {
-        // Simulates the community build: without the Pro package everything must stay locked.
-        let chat = Pro.chat, automation = Pro.automation, license = Pro.license, agent = Pro.runAgent
-        defer { Pro.chat = chat; Pro.automation = automation; Pro.license = license; Pro.runAgent = agent }
+    func testEmptyingTrashDeletesForRealInTrashMode() async throws {
+        let file = try write("T7/.Trashes/\(getuid())/movie.mov")
+        let folder = file.deletingLastPathComponent()
+        XCTAssertTrue(Cleaner.isTrashFolder(folder))
+        XCTAssertTrue(Cleaner.isTrashFolder(URL.homePath(".Trash")))
+        XCTAssertFalse(Cleaner.isTrashFolder(tmp))
 
-        Pro.chat = nil; Pro.automation = nil; Pro.license = nil; Pro.runAgent = nil
-        XCTAssertFalse(Pro.isLinked)
-        XCTAssertFalse(Pro.isUnlocked)
-        XCTAssertEqual(Pro.state, .none)
-
-        // The ChatModel shell must work without an engine.
-        let model = ChatModel(state: AppState(), onPropose: { _ in })
-        XCTAssertEqual(model.availability, .unsupportedOS)
-        model.clear()
+        let item = CleanItem(id: "t", title: "t", group: "g", size: DiskUsage.size(of: folder), safety: .caution,
+                             action: .deleteContents(folder), selectedByDefault: false)
+        let outcome = await Cleaner.clean(item, mode: .trash)
+        XCTAssertNil(outcome.error)
+        XCTAssertFalse(file.exists)
+        XCTAssertTrue(folder.exists)
     }
-
 }

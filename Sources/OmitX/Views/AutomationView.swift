@@ -14,32 +14,40 @@ final class AutomationModel {
 
     init() {
         settings = .load()
-        agent = Pro.automation?.agentState ?? .unavailable
+        agent = Engines.automation.agentState
         history = .load()
     }
 
+    /// Merges into what is on disk instead of writing this window's copy whole: the background
+    /// agent writes `lastRun` / `lastWarnedAt` to the same file, and rolling those back would make
+    /// a rule run a second time for the same occurrence.
     func save() {
-        do { try settings.save() } catch { self.error = error.localizedDescription }
+        let merged = settings.merged(onto: .load())
+        do {
+            try merged.save()
+            settings = merged
+        } catch { self.error = error.localizedDescription }
     }
 
     func refresh() {
-        agent = Pro.automation?.agentState ?? .unavailable
+        settings = .load()
+        agent = Engines.automation.agentState
         history = .load()
     }
 
     func setAgent(_ on: Bool) {
         do {
-            try Pro.automation?.setAgent(on)
+            try Engines.automation.setAgent(on)
         } catch {
             self.error = error.localizedDescription
         }
-        agent = Pro.automation?.agentState ?? .unavailable
+        agent = Engines.automation.agentState
     }
 
     func preview(_ rule: CleanRule, engine: EngineSettings) async {
         previewing = true
         defer { previewing = false }
-        guard let plan = await Pro.automation?.plan(rule, settings: engine) else { return }
+        let plan = await Engines.automation.plan(rule, settings: engine)
         preview = (plan.items.count, plan.bytes)
     }
 }
@@ -56,7 +64,7 @@ struct AutomationView: View {
     @State private var editing: CleanRule?
 
     var body: some View {
-        if Pro.isUnlocked { form } else { ProGateView(feature: .automation) }
+        form
     }
 
     private var form: some View {
@@ -66,7 +74,7 @@ struct AutomationView: View {
                 Toggle("Bật theo dõi & dọn tự động", isOn: $model.settings.enabled)
                     .onChange(of: model.settings.enabled) { _, on in
                         model.save()
-                        if on { Task { await Pro.automation?.requestNotificationPermission() } }
+                        if on { Task { await Engines.automation.requestNotificationPermission() } }
                     }
                 agentRow
             } header: {
@@ -84,7 +92,7 @@ struct AutomationView: View {
                             .monospacedDigit().frame(width: 70, alignment: .trailing)
                     }
                 }
-                LabeledContent("Chạy quy tắc khi còn dưới") {
+                LabeledContent("Ngưỡng mặc định cho quy tắc mới") {
                     HStack {
                         Slider(value: gigabytes($model.settings.actBelowBytes), in: 2...100, step: 2)
                         Text(ByteFormat.string(model.settings.actBelowBytes))
@@ -94,7 +102,9 @@ struct AutomationView: View {
                 Stepper("Kiểm tra mỗi \(model.settings.pollMinutes) phút",
                         value: $model.settings.pollMinutes, in: 1...120, step: 1)
                 if let volume = state.volume {
-                    DiskBar(total: volume.total, available: volume.available, reclaimable: state.grandTotal)
+                    // Startup disk only: space reclaimable on external drives frees nothing here.
+                    DiskBar(total: volume.total, available: volume.available,
+                            reclaimable: state.reclaimable(onVolume: nil))
                         .padding(.top, 4)
                 }
             } header: {
@@ -174,7 +184,7 @@ struct AutomationView: View {
                 Label("Cần duyệt trong System Settings", systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
                 Spacer()
-                Button("Mở Login Items") { Pro.automation?.openLoginItemsSettings() }
+                Button("Mở Login Items") { Engines.automation.openLoginItemsSettings() }
             }
         case .enabled, .disabled:
             Toggle("Khởi động cùng máy", isOn: Binding(get: { model.agent.isOn },

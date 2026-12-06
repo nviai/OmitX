@@ -112,13 +112,17 @@ extension CleanRule {
     }
 
     /// Trims the list to `maxBytesPerRun`.
+    ///
+    /// Items arrive largest first, so an item that does not fit is skipped rather than ending the
+    /// list — otherwise one item bigger than the cap would leave the run with nothing to clean.
     func capped(_ items: [CleanItem]) -> [CleanItem] {
         guard let cap = maxBytesPerRun else { return items }
         var total: Int64 = 0
-        return items.prefix { item in
-            defer { total += item.size }
-            return total + item.size <= cap
-        }.map { $0 }
+        return items.filter { item in
+            guard total + item.size <= cap else { return false }
+            total += item.size
+            return true
+        }
     }
 }
 
@@ -127,7 +131,7 @@ struct AutomationSettings: Codable, Hashable, Sendable {
     var enabled: Bool = false
     /// Warn below this much free space (earlier than macOS, so the disk never fills up by surprise).
     var warnBelowBytes: Int64 = 40 * 1_000_000_000
-    /// Trigger `freeSpaceBelow` rules below this much free space.
+    /// Default threshold for new `freeSpaceBelow` rules. Each rule keeps its own threshold afterwards.
     var actBelowBytes: Int64 = 20 * 1_000_000_000
     /// How often to check free space, in minutes.
     var pollMinutes: Int = 5
@@ -146,6 +150,25 @@ struct AutomationSettings: Codable, Hashable, Sendable {
     func save(to url: URL = OmitXPaths.automation) throws {
         OmitXPaths.ensureSupport()
         try JSONEncoder.omitX.encode(self).write(to: url, options: .atomic)
+    }
+
+    /// The settings window's copy written over what is on disk.
+    ///
+    /// The window edits the switches, thresholds and the rule list; the background agent writes
+    /// `lastRun` and `lastWarnedAt` to the same file. Those two always come from `stored`, so a
+    /// window left open since the morning cannot roll them back and make a rule run twice.
+    func merged(onto stored: AutomationSettings) -> AutomationSettings {
+        var out = stored
+        out.enabled = enabled
+        out.warnBelowBytes = warnBelowBytes
+        out.actBelowBytes = actBelowBytes
+        out.pollMinutes = pollMinutes
+        out.rules = rules.map { rule in
+            var r = rule
+            if let saved = stored.rules.first(where: { $0.id == rule.id }) { r.lastRun = saved.lastRun }
+            return r
+        }
+        return out
     }
 
     /// Warn again only after 6 hours, to avoid nagging.

@@ -19,6 +19,16 @@
   "count": false
  },
  {
+  "key": "%@ chưa thoát (có thể đang chờ lưu tài liệu). Hãy lưu và thoát app rồi thử lại.",
+  "placeholders": [
+   "@"
+  ],
+  "context": [
+   "? nil : L(\"\\(app.name) chưa thoát (có thể đang chờ lưu tài liệu). Hãy lưu và thoát app rồi thử lại.\")"
+  ],
+  "count": false
+ },
+ {
   "key": "%@ mục, %@ đang dùng, tổng %@",
   "placeholders": [
    "@",
@@ -27,6 +37,16 @@
   ],
   "context": [
    "let count = L(\"\\(String(describing: obj[\"TotalCount\"] ?? \"?\")) mục, \\(String(describing: obj[\"Active\"] ?? \"?\")) đang dùng, tổng \\(total)\")"
+  ],
+  "count": false
+ },
+ {
+  "key": "%@ đang chạy và sẽ được yêu cầu thoát",
+  "placeholders": [
+   "@"
+  ],
+  "context": [
+   "notice: running ? (L(\"\\(app.name) đang chạy và sẽ được yêu cầu thoát\"),"
   ],
   "count": false
  },
@@ -77,7 +97,8 @@
    "d"
   ],
   "context": [
-   "output = errors.isEmpty ? nil : L(\"\\(errors.count) mục không xoá được (đang bị dùng hoặc thiếu quyền)\")"
+   "output = errors.isEmpty ? nil : L(\"\\(errors.count) mục không xoá được (đang bị dùng hoặc thiếu quyền)\")",
+   "errors.count == 1 ? errors[0] : L(\"\\(errors.count) mục không xoá được (đang bị dùng hoặc thiếu quyền)\")"
   ],
   "count": true
  },
@@ -291,32 +312,6 @@
   "count": false
  },
  {
-  "key": "Bản build này chưa có khoá kiểm giấy phép.",
-  "placeholders": [],
-  "context": [
-   "case \"no_key\": L(\"Bản build này chưa có khoá kiểm giấy phép.\")"
-  ],
-  "count": false
- },
- {
-  "key": "Bản build này không kèm phần Pro.",
-  "placeholders": [],
-  "context": [
-   "Text(\"Bản build này không kèm phần Pro.\")",
-   "case .none: Pro.isLinked ? L(\"Chưa kích hoạt\") : L(\"Bản build này không kèm phần Pro.\")"
-  ],
-  "count": false
- },
- {
-  "key": "Bản dùng thử đã hết hạn.",
-  "placeholders": [],
-  "context": [
-   "case \"trial_expired\": L(\"Bản dùng thử đã hết hạn.\")",
-   "Text(\"Bản dùng thử đã hết hạn.\").font(.callout).foregroundStyle(.secondary)"
-  ],
-  "count": false
- },
- {
   "key": "Bản mới nhất",
   "placeholders": [],
   "context": [
@@ -337,15 +332,6 @@
   "placeholders": [],
   "context": [
    "note: newest ? L(\"Bản mới nhất — giữ lại\") : L(\"Project cần bản này sẽ tự tải lại\"),"
-  ],
-  "count": false
- },
- {
-  "key": "Bản quyền Pro",
-  "placeholders": [],
-  "context": [
-   "Section(\"Bản quyền Pro\") {",
-   ".tabItem { Label(\"Bản quyền Pro\", systemImage: \"key\") }"
   ],
   "count": false
  },
@@ -477,7 +463,7 @@
   "key": "Chuyển vào Thùng rác?",
   "placeholders": [],
   "context": [
-   ".alert(\"Chuyển vào Thùng rác?\", isPresented: Binding(get: { trashTarget != nil }, set: { if !$0 { trashTarget = nil } }),"
+   ".alert(\"Chuyển vào Thùng rác?\", isPresented: Binding(get: { !trashTargets.isEmpty }, set: { if !$0 { trashTargets = [] } }),"
   ],
   "count": false
  },
@@ -485,7 +471,8 @@
   "key": "Chuyển vào Thùng rác…",
   "placeholders": [],
   "context": [
-   "Button(\"Chuyển vào Thùng rác…\", role: .destructive) { trashTarget = entry }"
+   "Button(\"Chuyển vào Thùng rác…\", role: .destructive) { trashTargets = [entry] }",
+   "Button(\"Chuyển vào Thùng rác…\", role: .destructive) { trashTargets = selected }"
   ],
   "count": false
  },
@@ -538,31 +525,20 @@
   "count": false
  },
  {
+  "key": "Chưa dọn gì cả",
+  "placeholders": [],
+  "context": [
+   "warningBox(.red, L(\"Chưa dọn gì cả\"), beforeError)"
+  ],
+  "count": false
+ },
+ {
   "key": "Chưa dọn gì trong phiên này",
   "placeholders": [],
   "context": [
    "ContentUnavailableView(\"Chưa dọn gì trong phiên này\", systemImage: \"clock\")"
   ],
   "count": false
- },
- {
-  "key": "Chưa kích hoạt",
-  "placeholders": [],
-  "context": [
-   "case .none: Pro.isLinked ? L(\"Chưa kích hoạt\") : L(\"Bản build này không kèm phần Pro.\")"
-  ],
-  "count": false
- },
- {
-  "key": "Chưa liên lạc được máy chủ — còn dùng được %lld ngày",
-  "placeholders": [
-   "d"
-  ],
-  "context": [
-   "Text(\"Chưa liên lạc được máy chủ — còn dùng được \\(days) ngày\").font(.callout).foregroundStyle(.orange)",
-   "case .grace(let days): L(\"Chưa liên lạc được máy chủ — còn dùng được \\(days) ngày\")"
-  ],
-  "count": true
  },
  {
   "key": "Chưa quét",
@@ -582,14 +558,6 @@
   "count": false
  },
  {
-  "key": "Chưa yêu cầu đổi máy.",
-  "placeholders": [],
-  "context": [
-   "case \"no_challenge\": L(\"Chưa yêu cầu đổi máy.\")"
-  ],
-  "count": false
- },
- {
   "key": "Chạy bằng `swift run` nên chưa đăng ký được khởi động cùng máy. Cần bản build .app.",
   "placeholders": [],
   "context": [
@@ -602,14 +570,6 @@
   "placeholders": [],
   "context": [
    "? \"Chạy không có người giám sát nên quy tắc chỉ đụng tới mục mức An toàn, bỏ qua mục cần mật khẩu admin và mục đang bị Xcode / emulator chiếm.\""
-  ],
-  "count": false
- },
- {
-  "key": "Chạy quy tắc khi còn dưới",
-  "placeholders": [],
-  "context": [
-   "LabeledContent(\"Chạy quy tắc khi còn dưới\") {"
   ],
   "count": false
  },
@@ -837,10 +797,10 @@
   "count": false
  },
  {
-  "key": "Các cache dev (pip, CocoaPods, Yarn...) trong ~/Library/Caches cũng xuất hiện ở module tương ứng — chỉ tính 1 lần.",
+  "key": "Các cache dev (pip, CocoaPods, Yarn...) trong ~/Library/Caches được liệt kê ở module tương ứng.",
   "placeholders": [],
   "context": [
-   "notes.append(L(\"Các cache dev (pip, CocoaPods, Yarn...) trong ~/Library/Caches cũng xuất hiện ở module tương ứng — chỉ tính 1 lần.\"))"
+   "notes.append(L(\"Các cache dev (pip, CocoaPods, Yarn...) trong ~/Library/Caches được liệt kê ở module tương ứng.\"))"
   ],
   "count": false
  },
@@ -969,14 +929,6 @@
   "count": false
  },
  {
-  "key": "Cảnh báo trước khi ổ cứng đầy và tự dọn theo quy tắc bạn đặt, kể cả khi đã đóng cửa sổ OmitX.",
-  "placeholders": [],
-  "context": [
-   "case .automation: L(\"Cảnh báo trước khi ổ cứng đầy và tự dọn theo quy tắc bạn đặt, kể cả khi đã đóng cửa sổ OmitX.\")"
-  ],
-  "count": false
- },
- {
   "key": "Cấp quyền Full Disk Access cho OmitX để đo được Thùng rác, Mail, backup iPhone.",
   "placeholders": [],
   "context": [
@@ -991,7 +943,7 @@
   ],
   "context": [
    "specs.append(PathSpec(c, L(\"Cấu hình \\(c.lastPathComponent) (bản cũ)\"), group: a, safety: .caution,",
-   "specs.append(PathSpec(old, L(\"Cấu hình \\(old.lastPathComponent) (bản cũ)\"), group: group, safety: .caution,"
+   "PathSpec(old, L(\"Cấu hình \\(old.lastPathComponent) (bản cũ)\"), group: group, safety: .caution,"
   ],
   "count": false
  },
@@ -1098,15 +1050,6 @@
   "count": false
  },
  {
-  "key": "Dùng thử 14 ngày",
-  "placeholders": [],
-  "context": [
-   "Button(\"Dùng thử 14 ngày\", action: startTrial).disabled(busy)",
-   "Button(\"Dùng thử 14 ngày\", action: startTrial)"
-  ],
-  "count": false
- },
- {
   "key": "Dọn %lld mục",
   "placeholders": [
    "d"
@@ -1161,8 +1104,8 @@
   "key": "Dọn ngay",
   "placeholders": [],
   "context": [
-   "let clean = UNNotificationAction(identifier: Action.clean, title: L(\"Dọn ngay\"), options: [])",
-   "case .deleteNow: L(\"Dọn ngay\")"
+   "case .deleteNow: L(\"Dọn ngay\")",
+   "let clean = UNNotificationAction(identifier: Action.clean, title: L(\"Dọn ngay\"), options: [])"
   ],
   "count": false
  },
@@ -1251,10 +1194,26 @@
   "count": true
  },
  {
+  "key": "File tạm (.TemporaryItems)",
+  "placeholders": [],
+  "context": [
+   "specs.append(PathSpec(temp, L(\"File tạm (.TemporaryItems)\"), group: name, safety: idle ? .safe : .caution,"
+  ],
+  "count": false
+ },
+ {
   "key": "File tạm (/tmp)",
   "placeholders": [],
   "context": [
    "let title = L(\"File tạm (/tmp)\")"
+  ],
+  "count": false
+ },
+ {
+  "key": "File đã chuyển vào Thùng rác từ ổ này — vẫn chiếm chỗ trên ổ cho tới khi dọn. Không khôi phục được.",
+  "placeholders": [],
+  "context": [
+   "note: L(\"File đã chuyển vào Thùng rác từ ổ này — vẫn chiếm chỗ trên ổ cho tới khi dọn. Không khôi phục được.\"),"
   ],
   "count": false
  },
@@ -1295,14 +1254,6 @@
   "count": false
  },
  {
-  "key": "Giấy phép không dùng được trên máy này.",
-  "placeholders": [],
-  "context": [
-   "case \"bad_token\", \"wrong_machine\": L(\"Giấy phép không dùng được trên máy này.\")"
-  ],
-  "count": false
- },
- {
   "key": "Giới hạn dung lượng mỗi lần chạy",
   "placeholders": [],
   "context": [
@@ -1331,14 +1282,6 @@
   "placeholders": [],
   "context": [
    "if Shell.isRunning(\"GradleDaemon\") { notes.append(L(\"Gradle daemon đang chạy — app sẽ tự dừng (pkill) trước khi xoá Gradle caches.\")) }"
-  ],
-  "count": false
- },
- {
-  "key": "Gõ yêu cầu thay vì tick từng mục. Trợ lý quét, chọn sẵn rồi mở bảng xác nhận cho bạn duyệt.",
-  "placeholders": [],
-  "context": [
-   "case .chat: L(\"Gõ yêu cầu thay vì tick từng mục. Trợ lý quét, chọn sẵn rồi mở bảng xác nhận cho bạn duyệt.\")"
   ],
   "count": false
  },
@@ -1382,7 +1325,7 @@
   "placeholders": [],
   "context": [
    "Button(\"Hiện trong Finder\") { Finder.reveal(entry.url) }",
-   "Button(\"Hiện trong Finder\") { Finder.reveal(url) }"
+   "Button(\"Hiện trong Finder\") { Finder.reveal(selected.map(\\.url)) }"
   ],
   "count": false
  },
@@ -1398,8 +1341,8 @@
   "key": "Huỷ",
   "placeholders": [],
   "context": [
-   "Button(\"Huỷ\", action: cancelTransfer).buttonStyle(.plain).font(.caption)",
-   "Button(\"Huỷ\", action: cancelTransfer)"
+   "Button(\"Huỷ\", role: .cancel) {",
+   "Button(\"Huỷ\", role: .cancel) {}"
   ],
   "count": false
  },
@@ -1588,20 +1531,18 @@
   "count": false
  },
  {
-  "key": "Không kích hoạt được (%@).",
-  "placeholders": [
-   "@"
-  ],
+  "key": "Không có ổ ngoài nào đang gắn vào máy (ổ chỉ đọc, ổ mạng và ổ Time Machine được bỏ qua).",
+  "placeholders": [],
   "context": [
-   "default: serverMessage ?? L(\"Không kích hoạt được (\\(code)).\")"
+   "return ScanResult(notes: [L(\"Không có ổ ngoài nào đang gắn vào máy (ổ chỉ đọc, ổ mạng và ổ Time Machine được bỏ qua).\")])"
   ],
   "count": false
  },
  {
-  "key": "Không liên lạc được máy chủ. Kiểm tra mạng rồi thử lại.",
+  "key": "Không dùng được với Xcode/runtime hiện tại (runtime đã gỡ, hoặc đang chọn Xcode khác) — xoá sẽ mất app + dữ liệu trong đó",
   "placeholders": [],
   "context": [
-   "case \"network\": L(\"Không liên lạc được máy chủ. Kiểm tra mạng rồi thử lại.\")"
+   ": L(\"Không dùng được với Xcode/runtime hiện tại (runtime đã gỡ, hoặc đang chọn Xcode khác) — xoá sẽ mất app + dữ liệu trong đó\"),"
   ],
   "count": false
  },
@@ -1656,6 +1597,16 @@
   "count": false
  },
  {
+  "key": "Không đọc được Thùng rác trên %@ — cấp quyền Full Disk Access (hoặc \"Ổ đĩa di động\") cho OmitX.",
+  "placeholders": [
+   "@"
+  ],
+  "context": [
+   "notes.insert(L(\"Không đọc được Thùng rác trên \\(unreadable.joined(separator: \", \")) — cấp quyền Full Disk Access (hoặc \\\"Ổ đĩa di động\\\") cho OmitX.\"), at: 0)"
+  ],
+  "count": false
+ },
+ {
   "key": "Không đọc được danh sách simulator runtime.",
   "placeholders": [],
   "context": [
@@ -1704,14 +1655,6 @@
   "count": false
  },
  {
-  "key": "Kiểm lại trước",
-  "placeholders": [],
-  "context": [
-   "LabeledContent(\"Kiểm lại trước\", value: info.expires.formatted(date: .abbreviated, time: .omitted))"
-  ],
-  "count": false
- },
- {
   "key": "Kiểm tra lại",
   "placeholders": [],
   "context": [
@@ -1742,15 +1685,6 @@
   "placeholders": [],
   "context": [
    "m.addItem(withTitle: L(\"Kiểm tra ngay\"), action: #selector(checkNow), keyEquivalent: \"\").target = self"
-  ],
-  "count": false
- },
- {
-  "key": "Kích hoạt",
-  "placeholders": [],
-  "context": [
-   "Button(\"Kích hoạt\", action: activate).disabled(busy || code.isEmpty)",
-   "Button(\"Kích hoạt\", action: activate).disabled(busy || code.isEmpty)"
   ],
   "count": false
  },
@@ -1865,7 +1799,7 @@
   "key": "Lỗi không rõ",
   "placeholders": [],
   "context": [
-   "let msg = err?[NSAppleScript.errorMessage] as? String ?? L(\"Lỗi không rõ\")"
+   "throw ShellError.failed(script, ShellResult(status: r.status, stdout: \"\", stderr: msg.isEmpty ? L(\"Lỗi không rõ\") : msg))"
   ],
   "count": false
  },
@@ -1886,13 +1820,10 @@
   "count": false
  },
  {
-  "key": "Mua Pro — %@",
-  "placeholders": [
-   "@"
-  ],
+  "key": "Muốn dọn node_modules, build/… của project trên ổ ngoài: thêm thư mục đó trong Cài đặt → Project.",
+  "placeholders": [],
   "context": [
-   "Link(\"Mua Pro — \\(Self.price)\", destination: Self.pricing)",
-   "Link(\"Mua Pro — \\(Self.price)\", destination: Self.pricing)"
+   "var notes = [L(\"Muốn dọn node_modules, build/… của project trên ổ ngoài: thêm thư mục đó trong Cài đặt → Project.\")]"
   ],
   "count": false
  },
@@ -1905,31 +1836,6 @@
   "count": false
  },
  {
-  "key": "Máy này không còn gắn với mã.",
-  "placeholders": [],
-  "context": [
-   "case \"not_bound\": L(\"Máy này không còn gắn với mã.\")"
-  ],
-  "count": false
- },
- {
-  "key": "Máy này là máy mới",
-  "placeholders": [],
-  "context": [
-   "Button(\"Máy này là máy mới\", action: requestTransfer).disabled(busy)",
-   "Button(\"Máy này là máy mới\", action: requestTransfer).disabled(busy)"
-  ],
-  "count": false
- },
- {
-  "key": "Máy này đã dùng hết bản dùng thử.",
-  "placeholders": [],
-  "context": [
-   "case \"trial_used\": L(\"Máy này đã dùng hết bản dùng thử.\")"
-  ],
-  "count": false
- },
- {
   "key": "Máy ảo & công cụ khác",
   "placeholders": [],
   "context": [
@@ -1938,85 +1844,10 @@
   "count": false
  },
  {
-  "key": "Mã kích hoạt",
-  "placeholders": [],
-  "context": [
-   "LabeledContent(\"Mã kích hoạt\") {",
-   "TextField(\"Mã kích hoạt\", text: $code, prompt: Text(verbatim: mask))"
-  ],
-  "count": false
- },
- {
-  "key": "Mã kích hoạt không tồn tại.",
-  "placeholders": [],
-  "context": [
-   "case \"unknown_code\": L(\"Mã kích hoạt không tồn tại.\")"
-  ],
-  "count": false
- },
- {
-  "key": "Mã máy",
-  "placeholders": [],
-  "context": [
-   "LabeledContent(\"Mã máy\", value: info.machineHint)"
-  ],
-  "count": false
- },
- {
   "key": "Mã nguồn Android để xem trong IDE",
   "placeholders": [],
   "context": [
    "note: L(\"Mã nguồn Android để xem trong IDE\"))"
-  ],
-  "count": false
- },
- {
-  "key": "Mã này đang dùng trên máy khác.",
-  "placeholders": [],
-  "context": [
-   "case \"bound_elsewhere\": L(\"Mã này đang dùng trên máy khác.\")"
-  ],
-  "count": false
- },
- {
-  "key": "Mã này đã bị thu hồi.",
-  "placeholders": [],
-  "context": [
-   "case \"revoked\", \"disabled\": L(\"Mã này đã bị thu hồi.\")",
-   "Text(\"Mã này đã bị thu hồi.\").font(.callout).foregroundStyle(.orange)"
-  ],
-  "count": false
- },
- {
-  "key": "Mã này đã dùng trên quá nhiều máy. Hãy liên hệ hỗ trợ.",
-  "placeholders": [],
-  "context": [
-   "case \"too_many_machines\": L(\"Mã này đã dùng trên quá nhiều máy. Hãy liên hệ hỗ trợ.\")"
-  ],
-  "count": false
- },
- {
-  "key": "Mã xác nhận",
-  "placeholders": [],
-  "context": [
-   "TextField(\"Mã xác nhận\", text: $otp)",
-   "LabeledContent(\"Mã xác nhận\") {"
-  ],
-  "count": false
- },
- {
-  "key": "Mã xác nhận không đúng.",
-  "placeholders": [],
-  "context": [
-   "case \"otp_wrong\": L(\"Mã xác nhận không đúng.\")"
-  ],
-  "count": false
- },
- {
-  "key": "Mã xác nhận đã hết hạn.",
-  "placeholders": [],
-  "context": [
-   "case \"otp_expired\": L(\"Mã xác nhận đã hết hạn.\")"
   ],
   "count": false
  },
@@ -2114,7 +1945,7 @@
   "key": "Mở Login Items",
   "placeholders": [],
   "context": [
-   "Button(\"Mở Login Items\") { Pro.automation?.openLoginItemsSettings() }"
+   "Button(\"Mở Login Items\") { Engines.automation.openLoginItemsSettings() }"
   ],
   "count": false
  },
@@ -2209,18 +2040,10 @@
   "count": false
  },
  {
-  "key": "Nhả máy này",
+  "key": "Ngưỡng mặc định cho quy tắc mới",
   "placeholders": [],
   "context": [
-   "Button(\"Nhả máy này\") {"
-  ],
-  "count": false
- },
- {
-  "key": "Nhả máy này trước khi bán hoặc cài lại máy, để dùng mã ở máy khác mà không cần mã xác nhận.",
-  "placeholders": [],
-  "context": [
-   "Text(\"Nhả máy này trước khi bán hoặc cài lại máy, để dùng mã ở máy khác mà không cần mã xác nhận.\")"
+   "LabeledContent(\"Ngưỡng mặc định cho quy tắc mới\") {"
   ],
   "count": false
  },
@@ -2265,6 +2088,14 @@
   "count": false
  },
  {
+  "key": "Nếu app không thoát (ví dụ đang hỏi lưu tài liệu), việc gỡ sẽ bị huỷ.",
+  "placeholders": [],
+  "context": [
+   "L(\"Nếu app không thoát (ví dụ đang hỏi lưu tài liệu), việc gỡ sẽ bị huỷ.\")) : nil"
+  ],
+  "count": false
+ },
+ {
   "key": "OK",
   "placeholders": [],
   "context": [
@@ -2286,6 +2117,14 @@
   "placeholders": [],
   "context": [
    "WindowGroup(\"OmitX\") {"
+  ],
+  "count": false
+ },
+ {
+  "key": "OmitX cần quyền quản trị viên để dọn dẹp.",
+  "placeholders": [],
+  "context": [
+   "let source = \"do shell script \\(literal(script)) with prompt \\(literal(L(\"OmitX cần quyền quản trị viên để dọn dẹp.\"))) with administrator privileges\""
   ],
   "count": false
  },
@@ -2424,6 +2263,14 @@
   "count": false
  },
  {
+  "key": "Project vừa được sửa gần đây — có thể đang dùng",
+  "placeholders": [],
+  "context": [
+   "let note = recent ? [L(\"Project vừa được sửa gần đây — có thể đang dùng\"), f.rule.note].compactMap { $0 }"
+  ],
+  "count": false
+ },
+ {
   "key": "Project đang pin bản này sẽ phải fvm install lại",
   "placeholders": [],
   "context": [
@@ -2549,14 +2396,6 @@
   "count": false
  },
  {
-  "key": "Runtime đã bị gỡ — simulator này không dùng được nữa",
-  "placeholders": [],
-  "context": [
-   ": L(\"Runtime đã bị gỡ — simulator này không dùng được nữa\"),"
-  ],
-  "count": false
- },
- {
   "key": "Rust, Go, Java & khác",
   "placeholders": [],
   "context": [
@@ -2573,18 +2412,10 @@
   "count": false
  },
  {
-  "key": "Sai quá nhiều lần. Hãy yêu cầu mã mới.",
-  "placeholders": [],
-  "context": [
-   "case \"otp_locked\": L(\"Sai quá nhiều lần. Hãy yêu cầu mã mới.\")"
-  ],
-  "count": false
- },
- {
   "key": "Settings/plugin của phiên bản Android Studio cũ đã được migrate",
   "placeholders": [],
   "context": [
-   "note: L(\"Settings/plugin của phiên bản Android Studio cũ đã được migrate\"), selected: true))"
+   "note: L(\"Settings/plugin của phiên bản Android Studio cũ đã được migrate\"), selected: false))"
   ],
   "count": false
  },
@@ -2592,7 +2423,7 @@
   "key": "Settings/plugin của phiên bản IDE cũ",
   "placeholders": [],
   "context": [
-   "note: L(\"Settings/plugin của phiên bản IDE cũ\"), selected: true))"
+   "note: L(\"Settings/plugin của phiên bản IDE cũ\"), selected: false)"
   ],
   "count": false
  },
@@ -2714,7 +2545,16 @@
   "key": "Thùng rác",
   "placeholders": [],
   "context": [
+   "specs.append(PathSpec(trash, L(\"Thùng rác\"), group: name, safety: .caution,",
    "PathSpec(home: \".Trash\", L(\"Thùng rác\"), group: g, safety: .caution,"
+  ],
+  "count": false
+ },
+ {
+  "key": "Thùng rác và file tạm trên ổ cứng ngoài, USB, thẻ nhớ đang gắn vào máy",
+  "placeholders": [],
+  "context": [
+   "let summary = L(\"Thùng rác và file tạm trên ổ cứng ngoài, USB, thẻ nhớ đang gắn vào máy\")"
   ],
   "count": false
  },
@@ -2794,7 +2634,7 @@
   "key": "Trợ lý",
   "placeholders": [],
   "context": [
-   "Label(\"Trợ lý\", systemImage: \"sparkles\").font(.headline)",
+   "Label(\"Trợ lý\", systemImage: \"sparkles\")",
    "Label(\"Trợ lý\", systemImage: \"sparkles\")"
   ],
   "count": false
@@ -2812,14 +2652,6 @@
   "placeholders": [],
   "context": [
    "Label(\"Trợ lý không nhớ hội thoại này; gõ tiếp sẽ bắt đầu ngữ cảnh mới.\","
-  ],
-  "count": false
- },
- {
-  "key": "Trợ lý là tính năng Pro",
-  "placeholders": [],
-  "context": [
-   "case .chat: L(\"Trợ lý là tính năng Pro\")"
   ],
   "count": false
  },
@@ -2845,14 +2677,6 @@
   "placeholders": [],
   "context": [
    ".searchable(text: $search, placement: .toolbar, prompt: \"Tìm ứng dụng\")"
-  ],
-  "count": false
- },
- {
-  "key": "Tình trạng",
-  "placeholders": [],
-  "context": [
-   "LabeledContent(\"Tình trạng\", value: summary)"
   ],
   "count": false
  },
@@ -2961,14 +2785,6 @@
   "count": false
  },
  {
-  "key": "Tự động hoá là tính năng Pro",
-  "placeholders": [],
-  "context": [
-   "case .automation: L(\"Tự động hoá là tính năng Pro\")"
-  ],
-  "count": false
- },
- {
   "key": "User logs",
   "placeholders": [],
   "context": [
@@ -2988,7 +2804,7 @@
   "key": "Volume không dùng",
   "placeholders": [],
   "context": [
-   "(L(\"Volume không dùng\"), [\"volume\", \"prune\", \"-a\", \"-f\"], .danger,"
+   "(L(\"Volume không dùng\"), volumePrune, .danger,"
   ],
   "count": false
  },
@@ -2997,6 +2813,14 @@
   "placeholders": [],
   "context": [
    "Label(\"Vị trí\", systemImage: \"folder\")"
+  ],
+  "count": false
+ },
+ {
+  "key": "Vừa có app ghi vào trong 1 giờ qua — có thể đang lưu file",
+  "placeholders": [],
+  "context": [
+   "note: idle ? nil : L(\"Vừa có app ghi vào trong 1 giờ qua — có thể đang lưu file\"),"
   ],
   "count": false
  },
@@ -3150,19 +2974,18 @@
   "count": false
  },
  {
-  "key": "Xác nhận đổi máy",
-  "placeholders": [],
-  "context": [
-   "Button(\"Xác nhận đổi máy\", action: confirmTransfer)",
-   "Button(\"Xác nhận đổi máy\", action: confirmTransfer).disabled(busy || otp.isEmpty)"
-  ],
-  "count": false
- },
- {
   "key": "brew cleanup (bản cũ + download cache), brew autoremove (dependency mồ côi)",
   "placeholders": [],
   "context": [
    "let summary = L(\"brew cleanup (bản cũ + download cache), brew autoremove (dependency mồ côi)\")"
+  ],
+  "count": false
+ },
+ {
+  "key": "bundle ID mở rộng — có thể thuộc app khác, kiểm tra lại",
+  "placeholders": [],
+  "context": [
+   "case .bundleExtension: L(\"bundle ID mở rộng — có thể thuộc app khác, kiểm tra lại\")"
   ],
   "count": false
  },
@@ -3183,6 +3006,16 @@
   "count": false
  },
  {
+  "key": "dùng chung với %@ vẫn còn cài — kiểm tra lại",
+  "placeholders": [
+   "@"
+  ],
+  "context": [
+   "if let sharedWith { return L(\"dùng chung với \\(sharedWith) vẫn còn cài — kiểm tra lại\") }"
+  ],
+  "count": false
+ },
+ {
   "key": "flutter pub get sẽ tải lại. Giữ lại package global (bin/, global_packages/).",
   "placeholders": [],
   "context": [
@@ -3194,7 +3027,7 @@
   "key": "khớp bundle ID",
   "placeholders": [],
   "context": [
-   "let reason = [L(\"khớp bundle ID\"), L(\"khớp tên app\"), L(\"tên bắt đầu bằng tên app — kiểm tra lại\")][hit.match]"
+   "case .bundle: L(\"khớp bundle ID\")"
   ],
   "count": false
  },
@@ -3202,7 +3035,7 @@
   "key": "khớp tên app",
   "placeholders": [],
   "context": [
-   "let reason = [L(\"khớp bundle ID\"), L(\"khớp tên app\"), L(\"tên bắt đầu bằng tên app — kiểm tra lại\")][hit.match]"
+   "case .exactName: L(\"khớp tên app\")"
   ],
   "count": false
  },
@@ -3223,10 +3056,10 @@
   "count": false
  },
  {
-  "key": "mvn sẽ tải lại dependency",
+  "key": "mvn sẽ tải lại dependency từ repo remote, nhưng artifact cài bằng `mvn install` sẽ mất",
   "placeholders": [],
   "context": [
-   "PathSpec(home: \".m2/repository\", \"Maven local repository\", group: jvm, note: L(\"mvn sẽ tải lại dependency\")),"
+   "note: L(\"mvn sẽ tải lại dependency từ repo remote, nhưng artifact cài bằng `mvn install` sẽ mất\"),"
   ],
   "count": false
  },
@@ -3338,7 +3171,7 @@
   "key": "tên bắt đầu bằng tên app — kiểm tra lại",
   "placeholders": [],
   "context": [
-   "let reason = [L(\"khớp bundle ID\"), L(\"khớp tên app\"), L(\"tên bắt đầu bằng tên app — kiểm tra lại\")][hit.match]"
+   "case .prefixName: L(\"tên bắt đầu bằng tên app — kiểm tra lại\")"
   ],
   "count": false
  },
@@ -3385,6 +3218,14 @@
   "count": false
  },
  {
+  "key": "Đang chuẩn bị…",
+  "placeholders": [],
+  "context": [
+   "Text(\"Đang chuẩn bị…\").font(.callout).foregroundStyle(.secondary)"
+  ],
+  "count": false
+ },
+ {
   "key": "Đang chạy: %@",
   "placeholders": [
    "@"
@@ -3395,17 +3236,6 @@
   "count": false
  },
  {
-  "key": "Đang dùng thử — còn %lld ngày",
-  "placeholders": [
-   "d"
-  ],
-  "context": [
-   "Text(\"Đang dùng thử — còn \\(days) ngày\").font(.callout).foregroundStyle(.secondary)",
-   "case .trial(let days): L(\"Đang dùng thử — còn \\(days) ngày\")"
-  ],
-  "count": true
- },
- {
   "key": "Đang dọn %lld/%lld",
   "placeholders": [
    "d",
@@ -3413,6 +3243,14 @@
   ],
   "context": [
    "Text(\"Đang dọn \\(min(p.done + 1, p.total))/\\(p.total)\").font(.headline)"
+  ],
+  "count": false
+ },
+ {
+  "key": "Đang dọn dở một lượt khác, đợi xong rồi thử lại.",
+  "placeholders": [],
+  "context": [
+   "let busy = L(\"Đang dọn dở một lượt khác, đợi xong rồi thử lại.\")"
   ],
   "count": false
  },
@@ -3466,6 +3304,16 @@
   "count": false
  },
  {
+  "key": "Đã chuyển %@ vào Thùng rác — dọn Thùng rác để lấy lại dung lượng.",
+  "placeholders": [
+   "@"
+  ],
+  "context": [
+   "Text(\"Đã chuyển \\(ByteFormat.string(entry.movedToTrash)) vào Thùng rác — dọn Thùng rác để lấy lại dung lượng.\")"
+  ],
+  "count": false
+ },
+ {
   "key": "Đã chọn",
   "placeholders": [],
   "context": [
@@ -3510,7 +3358,7 @@
    "@"
   ],
   "context": [
-   "return L(\"Đã dọn xong, giải phóng \\(ByteFormat.string(freed)).\")"
+   "return L(\"Đã dọn xong, giải phóng \\(ByteFormat.string(log.freed)).\")"
   ],
   "count": false
  },
@@ -3547,33 +3395,6 @@
   "count": false
  },
  {
-  "key": "Đã gửi mã xác nhận tới %@",
-  "placeholders": [
-   "@"
-  ],
-  "context": [
-   "Text(\"Đã gửi mã xác nhận tới \\(emailHint)\")",
-   "Text(\"Đã gửi mã xác nhận tới \\(emailHint)\")"
-  ],
-  "count": false
- },
- {
-  "key": "Đã hết hạn",
-  "placeholders": [],
-  "context": [
-   "case .expired: L(\"Đã hết hạn\")"
-  ],
-  "count": false
- },
- {
-  "key": "Đã kích hoạt",
-  "placeholders": [],
-  "context": [
-   "case .active: L(\"Đã kích hoạt\")"
-  ],
-  "count": false
- },
- {
   "key": "Đã mở bảng xác nhận cho %lld mục · %@.",
   "placeholders": [
    "d",
@@ -3581,6 +3402,16 @@
   ],
   "context": [
    "return L(\"Đã mở bảng xác nhận cho \\(items.count) mục · \\(ByteFormat.string(items.reclaimable)).\")"
+  ],
+  "count": false
+ },
+ {
+  "key": "Đường dẫn đi qua symlink, không xoá: %@",
+  "placeholders": [
+   "@"
+  ],
+  "context": [
+   "case .symlink(let p): L(\"Đường dẫn đi qua symlink, không xoá: \\(p)\")"
   ],
   "count": false
  },
@@ -3628,6 +3459,24 @@
   ],
   "context": [
    "post(title: L(\"Ổ cứng sắp đầy — còn \\(ByteFormat.string(free))\"),"
+  ],
+  "count": false
+ },
+ {
+  "key": "Ổ ngoài",
+  "placeholders": [],
+  "context": [
+   "let title = L(\"Ổ ngoài\")"
+  ],
+  "count": false
+ },
+ {
+  "key": "Ổ đĩa không còn được gắn vào máy, không xoá: %@",
+  "placeholders": [
+   "@"
+  ],
+  "context": [
+   "case .notMounted(let p): L(\"Ổ đĩa không còn được gắn vào máy, không xoá: \\(p)\")"
   ],
   "count": false
  },

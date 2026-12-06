@@ -20,8 +20,8 @@ struct EngineSettings: Codable, Hashable, Sendable {
     static func load(from d: UserDefaults = .standard) -> EngineSettings {
         EngineSettings(
             deleteMode: DeleteMode(rawValue: d.string(forKey: Key.deleteMode) ?? "") ?? .permanent,
-            projectRoots: (d.stringArray(forKey: Key.projectRoots) ?? defaultProjectRoots().map(\.path))
-                .map { URL(fileURLWithPath: $0, isDirectory: true) },
+            projectRoots: uniqueRoots((d.stringArray(forKey: Key.projectRoots) ?? defaultProjectRoots().map(\.path))
+                .map { URL(fileURLWithPath: $0, isDirectory: true) }),
             projectMaxDepth: d.object(forKey: Key.projectMaxDepth) as? Int ?? 7,
             staleDays: d.object(forKey: Key.staleDays) as? Int ?? 30)
     }
@@ -38,6 +38,19 @@ struct EngineSettings: Codable, Hashable, Sendable {
         let found = ["Workspaces", "Workspace", "workspace", "Projects", "projects", "Developer", "Code", "code", "dev",
                      "src", "Sites", "repos", "git", "GitHub", "Documents/GitHub", "Documents/Projects"]
             .map { URL.homePath($0) }.filter(\.isDirectory)
-        return found.isEmpty ? [URL.home] : found
+        return found.isEmpty ? [URL.home] : uniqueRoots(found)
+    }
+
+    /// Drops folders listed twice under another spelling — "Projects" and "projects" on a case-insensitive disk,
+    /// or a symlink and its target — so every project is scanned (and counted) once. Same device + inode;
+    /// folders that cannot be read right now are compared by path. The first spelling is kept.
+    static func uniqueRoots(_ roots: [URL]) -> [URL] {
+        var seen = Set<String>()
+        return roots.filter { url in
+            let path = url.standardizedFileURL.path
+            var st = stat()
+            let key = stat(path, &st) == 0 ? "inode:\(st.st_dev):\(st.st_ino)" : "path:\(path)"
+            return seen.insert(key).inserted
+        }
     }
 }
